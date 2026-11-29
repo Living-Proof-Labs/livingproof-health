@@ -73,3 +73,24 @@ Failure, missing evidence or timeout fails the job; artifact upload still runs.
 The original probe handoff kept #14 draft and #13/#1 open. The
 [viewer evidence](../../docs/evidence/visual-replay/status.json) for #12 is
 separate and does not close the broader parity work in #1.
+
+### Embedded expanded detail
+
+The shared player lets expanded diagnostic content grow when framed; standalone
+replay keeps its 420px diagnostic limit. The embedding reporter must still size
+its frame to the content. This component change does not implement or release
+that host behavior, change sandbox/CSP, or authorize an executable asset.
+
+After generating a local preview with `examples/recorded-replay/preview.py` and
+serving its directory on loopback, run (with Playwright and Chromium installed):
+
+```sh
+node tools/review/embedded_layout_browser.cjs http://127.0.0.1:8790/
+```
+
+This probe uses a test-only generic auto-sizing host, opens Input identity and all
+other details at 390px and 1280px, checks no inner overflow, touch scrubbing,
+keyboard stepping, page scrolling and Recorded data access. It also checks the
+standalone cap and unchanged CSP/sandbox. It is not two-publisher integration or
+live publication evidence. Removing the embedded CSS override makes it fail at
+the expanded identity height assertion.
