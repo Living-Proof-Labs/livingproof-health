@@ -65,12 +65,19 @@ def test_release_and_publish_run_on_main_pushes_and_not_on_pull_requests():
     check = publish.index("python tools/release_check.py")
     package = publish.index("task package")
     smoke = publish.index("task smoke")
-    resume = publish.index("python3 tools/release_assets.py")
-    assert check < package < smoke < resume
+    publish_action = publish.index(
+        "Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@v9.11.0"
+    )
+    assert check < package < smoke < publish_action
     assert "VERIFIED_COMMIT: ${{ github.sha }}" in publish
     assert "SOURCE_COMMIT: ${{ github.sha }}" in publish
-    assert "dist/*.whl dist/*.tar.gz dist/livingproof-health-viewer.html dist/SHA256SUMS" in publish
-    assert "DRAFT_CREATED: ${{ needs.release.outputs.draft-created }}" in publish
+    for asset in (
+        "dist/*.whl",
+        "dist/*.tar.gz",
+        "dist/livingproof-health-viewer.html",
+        "dist/SHA256SUMS",
+    ):
+        assert asset in publish
     smoke_source = (ROOT / "tools/smoke.py").read_text(encoding="utf-8")
     assert "SOURCE_COMMIT" in smoke_source
     assert "require_recorded_release" in smoke_source
