@@ -107,7 +107,12 @@ def main():
                 "configuration": args.configuration,
                 "trial_index": args.trial_index,
             }
-            if not isinstance(criterion, dict) or criterion.get("binding") != binding:
+            if (
+                not isinstance(criterion, dict)
+                or not isinstance(criterion.get("binding"), dict)
+                or type(criterion["binding"].get("trial_index")) is not int
+                or criterion["binding"] != binding
+            ):
                 raise ValueError(
                     "Posture criterion must bind the verified details and selected trial"
                 )

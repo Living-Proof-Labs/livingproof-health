@@ -22,6 +22,18 @@ const boundary = sample({x:Math.sin(Math.PI/6),y:0,z:0,w:Math.cos(Math.PI/6)});
 assert.equal(assessPosture(boundary,100n,c).status,'PASS');
 assert.equal(assessPosture(boundary,100n,{...c,max_tilt_deg:59.999}).status,'FAIL');
 assert.equal(assessPosture(boundary,100n,{...c,max_tilt_deg:60.001}).status,'PASS');
+// Rounded recorder quaternion at 90 degrees, and sign-equivalent rotations.
+for (const sign of [1,-1]) {
+ const rightAngle=sample({x:sign*0.707107,y:0,z:0,w:sign*0.707107});
+ const limit={...c,max_tilt_deg:90};
+ assert.equal(assessPosture(rightAngle,100n,limit).status,'PASS');
+ assert.equal(assessPosture(rightAngle,100n,{...limit,max_tilt_deg:90-1e-9}).status,'FAIL');
+ for (const [degrees,status] of [[89.999999,'PASS'],[90.000001,'FAIL']]) {
+  const half=degrees*Math.PI/360;
+  const rotated=sample({x:sign*Math.sin(half),y:0,z:0,w:sign*Math.cos(half)});
+  assert.equal(assessPosture(rotated,100n,limit).status,status);
+ }
+}
 assert.equal(assessPosture(up,120n,c).status,'PASS');
 for (const [row,time,criterion] of [[up,121n,c],[up,99n,c],[null,100n,c],
  [up,100n,null],[{time_ns:'100'},100n,c],
@@ -91,6 +103,14 @@ def test_details_entry_point_binds_local_criterion(tmp_path):
     assert '"max_tilt_deg": 15' in output.read_text()
     assert 'id="posture-result"' in output.read_text()
     output.unlink()
+    for invalid_index in (True, 1.0, "1"):
+        criterion["binding"]["trial_index"] = invalid_index
+        declaration.write_text(json.dumps(criterion))
+        result = subprocess.run(command, capture_output=True, text=True)
+        assert result.returncode == 2
+        assert "must bind" in result.stderr
+        assert not output.exists()
+    criterion["binding"]["trial_index"] = 1
     criterion["binding"]["run_id"] = "another-run"
     declaration.write_text(json.dumps(criterion))
     result = subprocess.run(command, capture_output=True, text=True)

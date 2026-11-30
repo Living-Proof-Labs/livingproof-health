@@ -36,7 +36,9 @@ function assessPosture(row, playhead, criterion) {
   if (Math.abs(norm - 1) > 0.0001) return unavailable('Invalid non-unit quaternion');
   const cosine = Math.max(-1, Math.min(1, 1 - 2*(q.x*q.x + q.y*q.y)/norm));
   const tilt = Math.acos(cosine) * 180 / Math.PI;
-  return {status: cosine >= Math.cos(criterion.max_tilt_deg*Math.PI/180) ? 'PASS' : 'FAIL',
+  // Compare in degrees, allowing only floating-point roundoff (at most 3.2e-13°).
+  const roundoff = 8 * Number.EPSILON * Math.max(1, tilt, criterion.max_tilt_deg);
+  return {status: tilt <= criterion.max_tilt_deg + roundoff ? 'PASS' : 'FAIL',
     tilt_deg: tilt, reason: 'Sample only; body +Z relative to world +Z'};
 }
 if (typeof module !== 'undefined') module.exports.assessPosture = assessPosture;
