@@ -349,3 +349,55 @@ This asset is trusted executable code, not evaluator output. The Health evaluato
 continues to return data only. See related evaluator-health issue #13 and Action
 #74 for the separately reviewed report integration. This PR does not publish a
 viewer site or change the evaluator descriptor.
+
+## Posture at the playhead (local, explicit criterion)
+
+The existing details viewer can assess **Posture** for one selected instant.
+This is separate from the whole-recording height comparison above and #39.
+No criterion means **Not assessed**. There is no default upright rule.
+
+Use the existing digest-verified `details.py` command above, adding
+`--posture-criterion hallway-posture.json`. Create that local file with these
+fields, substituting the trusted details checksum and selected identity:
+
+```json
+{
+  "expectation": "upright",
+  "frame_id": "world",
+  "max_tilt_deg": 15,
+  "max_age_ns": "0",
+  "provenance": "Provisional local hallway demonstration: 15 degrees, not a published scenario acceptance threshold. Specification v2.3.0 walk-hallway@0.1.0 supplies a height-based fall criterion, not a tilt limit.",
+  "binding": {
+    "details_sha256": "EXACT_REPORT_PUBLISHED_SHA256",
+    "run_id": "SELECTED_RUN_ID",
+    "configuration": "stock",
+    "trial_index": 1
+  }
+}
+```
+
+The checksum must come from the trusted report, not a self-hash used as provenance.
+The local binding prevents accidentally applying the declaration to another
+recording/trial; it does not authenticate the operator's choice of criterion.
+The 15° tolerance is explicitly provisional and intentionally not fitted to a
+recording. Replace it only with an independently justified scenario expectation.
+For flips or other intended postures, omit this upright criterion; this slice
+supports only upright relative to world +Z, not arbitrary scenario motion.
+
+Tilt is the angle between recorded body +Z and world +Z, calculated once in
+`presentation.js` from the base quaternion (yaw does not affect it). It is **not
+base height**. Equality at the declared tilt and freshness limits passes. With
+`max_age_ns: "0"`, only an exact recorded instant can PASS/FAIL; a gap, before-first
+or after-last selection is Not assessed. Missing/nonfinite/invalid orientation,
+an incompatible frame, or missing/unsupported criterion is also Not assessed.
+Six-decimal quaternion rounding is normalized only within squared-norm error
+0.0001; arbitrary non-unit quaternions are refused. There is no interpolation,
+persistence, whole-run grade, or physical robot health claim.
+
+The retained G1 hallway producer at
+[`727d870`](https://github.com/Living-Proof-Labs/livingproof-sim-mujoco/blob/727d8706598e8ac706324ca87edd0973fdbb3485/src/livingproof_sim_mujoco/media.py)
+records world-frame `data.xquat[base]`, rounded to six decimals. The pinned
+[hallway specification](https://github.com/Living-Proof-Labs/robot-capability-specs/blob/57317e617014a6df97bb7fba9d92a890af8d42e5/specs/scenarios/walk-hallway/parameters.json)
+has no angular tolerance. Do not substitute its 0.5 m height threshold for tilt.
+This addition is a standalone local viewer capability; shared evaluator, Reporter,
+Action and publication integration are not implemented here.

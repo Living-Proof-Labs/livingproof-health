@@ -87,6 +87,11 @@ def main():
     parser.add_argument(
         "--output", type=Path, required=True, help="New local HTML file; do not publish"
     )
+    parser.add_argument(
+        "--posture-criterion",
+        type=Path,
+        help="Local JSON expectation bound to this details digest and selected trial",
+    )
     args = parser.parse_args()
     try:
         if args.output.exists():
@@ -94,12 +99,30 @@ def main():
         replay, report = load_details(
             args.details, args.sha256, args.run_id, args.configuration, args.trial_index
         )
+        if args.posture_criterion:
+            criterion = json.loads(args.posture_criterion.read_text())
+            binding = {
+                "details_sha256": args.sha256,
+                "run_id": args.run_id,
+                "configuration": args.configuration,
+                "trial_index": args.trial_index,
+            }
+            if (
+                not isinstance(criterion, dict)
+                or not isinstance(criterion.get("binding"), dict)
+                or type(criterion["binding"].get("trial_index")) is not int
+                or criterion["binding"] != binding
+            ):
+                raise ValueError(
+                    "Posture criterion must bind the verified details and selected trial"
+                )
+            report["posture_criterion"] = criterion
         write_viewer(args.output, replay, report, exclusive=True)
     except FileExistsError:
         parser.exit(2, "Cannot open Health details: Output already exists; choose a new file\n")
     except (OSError, ValueError) as exc:
         parser.exit(2, f"Cannot open Health details: {exc}\n")
-    print(f"Open {args.output} locally. Observations only; do not publish this demo.")
+    print(f"Open {args.output} locally. Sample-only demonstration; do not publish this demo.")
 
 
 if __name__ == "__main__":

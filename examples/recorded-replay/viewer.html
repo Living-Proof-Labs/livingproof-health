@@ -11,7 +11,8 @@
 <section class="panel" aria-labelledby="timeline-title"><h2 id="timeline-title">Timeline</h2><label for="timeline">Recorded time · arrow keys move between distinct sample times</label><input id="timeline" type="range" min="0" max="0" value="0" step="1"><div class="controls"><button id="previous" type="button">Previous sample</button><button id="next" type="button">Next sample</button></div><p><label for="exact">Exact playhead (nanoseconds)</label></p><div class="controls"><input id="exact" type="text" inputmode="numeric" autocomplete="off"><button id="go" type="button">Go to time</button></div><p id="error" class="error" role="alert"></p><p id="position" class="muted"></p>
 <div aria-live="polite" aria-atomic="true"><p id="state"></p><dl><div><dt>Playhead · ns</dt><dd id="playhead"></dd></div><div><dt>Observation · ns</dt><dd id="observed"></dd></div><div><dt>Observation age · ns</dt><dd id="age"></dd></div></dl></div>
 <p class="muted">Latest snapshot at or before the playhead. Last duplicate in file order wins. Previous/next select distinct recorded times; duplicate snapshots remain inspectable below. Before first: no observation. After last: last snapshot with explicit age.</p></section>
-<section class="panel" aria-labelledby="observation-title"><h2 id="observation-title">Observation values</h2><dl><div><dt>Base height · m (optional)</dt><dd id="height"></dd></div><div><dt>Frame (optional)</dt><dd id="frame"></dd></div><div><dt>Posture (optional)</dt><dd id="posture"></dd></div></dl><details open><summary>All optional items in this snapshot</summary><pre id="items"></pre></details><details><summary>Full snapshot &amp; duplicates at its timestamp</summary><pre id="duplicates"></pre></details></section>
+<section class="panel" aria-labelledby="observation-title"><h2 id="observation-title">Observation values</h2><dl><div><dt>Base height · m (optional)</dt><dd id="height"></dd></div><div><dt>Frame (optional)</dt><dd id="frame"></dd></div><div><dt>Reported posture item (optional)</dt><dd id="posture"></dd></div></dl><details open><summary>All optional items in this snapshot</summary><pre id="items"></pre></details><details><summary>Full snapshot &amp; duplicates at its timestamp</summary><pre id="duplicates"></pre></details></section>
+<section class="panel" aria-labelledby="posture-title"><h2 id="posture-title">Posture</h2><p id="posture-result" role="status"></p><p id="posture-criterion" class="muted"></p></section>
 <section class="panel" id="scenario-panel"><h2>Scenario comparison · separate from playhead</h2><p class="muted">Whole-recording example results, not the health of this displayed instant. Sampled-only scope; no whole-trial PASS.</p><details><summary>Explicit expectation and comparison results</summary><pre id="scenario"></pre></details></section>
 </main><script id="data" type="application/json">__DATA__</script><script>
 __PRESENTATION__
@@ -59,6 +60,13 @@ function render() {
   text('height', optional(items?.base_pose?.position?.z));
   text('frame', optional(items?.base_pose?.frame_id));
   text('posture', optional(items?.posture));
+  const criterion = data.report.posture_criterion;
+  const assessment = assessPosture(row, playhead, criterion);
+  text('posture-result', assessment.status + ' · ' + assessment.reason +
+    (assessment.tilt_deg === undefined ? '' : ' · tilt ' + assessment.tilt_deg.toFixed(3) + '°'));
+  text('posture-criterion', criterion ? 'Expected ' + criterion.expectation +
+    ' · maximum tilt ' + criterion.max_tilt_deg + '° (equality passes) · maximum age ' +
+    criterion.max_age_ns + ' ns. ' + criterion.provenance : 'Supply a local criterion to assess this instant. No default upright rule.');
   text('items', items === undefined ? 'No optional items reported.' : json(items));
   text('duplicates', row ? json(rows.filter(r => r.time_ns === row.time_ns)) : 'No snapshot.');
 }
