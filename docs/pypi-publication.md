@@ -18,9 +18,11 @@ release, GitHub asset digests, manifest, and embedded provenance; and tests
 clean wheel and source installations using the public PyPI index. Any source
 build during installation is for validation only. Only the original wheel
 and source archive go into the same-run artifact. A repository-local job in
-the main-only `pypi` environment rechecks those bytes and uploads them via the
-shared publisher and OpenID Connect. No PyPI token or manual release dispatch
-is needed.
+the main-only `pypi` environment rechecks those bytes with the shared guard
+and then calls the pinned PyPA publisher directly through OpenID Connect.
+Do not wrap the publisher in a composite action: it uses GitHub's action
+repository and ref to select its container image. No PyPI token or manual
+release dispatch is needed.
 
 Health 1.5.0 is not eligible. Its wheel needs Common 1.0.0, which is unavailable
 on PyPI, and its source has a GitHub-only build dependency. Complete the
@@ -42,4 +44,6 @@ First check PyPI's file list and SHA-256 hashes if an upload may have partially
 succeeded. If both hashes match, no retry is needed. If only one file exists,
 the digests differ, or the run or artifact is no longer available, stop and
 investigate instead of blindly retrying. The [GitHub rerun limit](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs)
-also applies to this protected-main run.
+also applies to this protected-main run. Reruns use the original workflow
+revision. If that revision has a workflow defect, do not retry it after
+merging a fix: the next ordinary verified release uses the corrected workflow.

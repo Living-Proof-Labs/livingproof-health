@@ -163,9 +163,27 @@ class PreparePypiTests(unittest.TestCase):
         self.assertIn("environment: pypi", publisher)
         self.assertIn("artifact-ids: ${{ needs.prepare.outputs.artifact-id }}", publisher)
         self.assertIn("checksums: ${{ needs.prepare.outputs.checksums }}", publisher)
-        self.assertIn("/publish-pypi@v9.14.0", publisher)
+        self.assertNotIn("/publish-pypi@", publisher)
         self.assertNotIn("actions/checkout", publisher)
         self.assertNotIn("run:", publisher)
+
+        verify = (
+            "        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/verify-pypi@"
+        )
+        upload = (
+            "        uses: pypa/gh-action-pypi-publish@"
+            "7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3"
+        )
+        self.assertRegex(publisher, rf"(?m)^{verify}[0-9a-f]{{40}}(?: #[^\n]*)?$")
+        self.assertEqual(publisher.count(upload), 1)
+        download_step, guard_step, upload_step = publisher.split("\n      - ")[1:]
+        self.assertIn("uses: actions/download-artifact@", download_step)
+        self.assertIn(verify, guard_step)
+        self.assertIn("checksums: ${{ needs.prepare.outputs.checksums }}", guard_step)
+        self.assertIn(upload, upload_step)
+        self.assertIn("packages-dir: pypi-dist/", upload_step)
+        self.assertNotIn("if:", guard_step + upload_step)
+        self.assertNotIn("continue-on-error:", guard_step + upload_step)
 
 
 if __name__ == "__main__":
