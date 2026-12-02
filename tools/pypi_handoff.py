@@ -22,9 +22,7 @@ def require(condition, message):
 
 def api(path):
     return json.loads(
-        subprocess.check_output(
-            ["gh", "api", f"repos/{REPO}/{path}"], text=True, timeout=30
-        )
+        subprocess.check_output(["gh", "api", f"repos/{REPO}/{path}"], text=True, timeout=30)
     )
 
 
