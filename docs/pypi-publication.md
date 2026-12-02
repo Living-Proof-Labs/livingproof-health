@@ -1,30 +1,43 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 
-# Health PyPI preparation
+# Health publication to PyPI
 
-Health uses the existing immutable GitHub release as the source for PyPI
-distributions; the existing release and viewer do not change. The manual
-`publish-pypi.yml` workflow accepts a stable version on protected `main`.
-Preparation requires the release's exact tag commit to be on `main` and
-have a successful main verification run. It checks GitHub asset digests,
-the published checksum manifest, and matching embedded provenance in the
-wheel and source archive.
-Only the wheel and source archive can enter the resulting artifact.
+The GitHub release remains the source of the wheel and source archive. Its
+viewer and checksum manifest stay on GitHub. After a protected-main Verify
+run has completed successfully, the separate dispatch workflow checks that
+its GitHub publisher also succeeded. The GitHub Actions job token dispatches
+this repository's `publish-pypi.yml` on protected `main` with the exact tag,
+source SHA, and dispatch run ID. Successful Verify runs that did not create a
+release do nothing. The dispatch and PyPI runs cannot block the release.
 
-Preparation separately installs both distributions into clean environments
-using public PyPI for dependencies and runs the installed CLI. Neither
-installation is allowed to obtain a dependency through a GitHub URL. The
-source installation is a validation build only; its output is never
-published. Health 1.5.0 is not eligible: its wheel needs Common 1.0.0, which
-is unavailable on PyPI, and its source archive has a GitHub-only build
-dependency. Do not replace either immutable artifact; produce a new reviewed
-Health release after migrating Common.
+The receiver accepts only that same repository's GitHub Actions bot dispatch.
+It independently checks the exact upstream Verify run's terminal success,
+GitHub publishing job, tag and source; validates the public immutable
+release, GitHub asset digests, manifest, and embedded provenance; and tests
+clean wheel and source installations using the public PyPI index. Any source
+build during installation is for validation only. Only the original wheel
+and source archive go into the same-run artifact. A repository-local job in
+the main-only `pypi` environment rechecks those bytes and uploads them via the
+shared publisher and OpenID Connect. No PyPI token or manual release dispatch
+is needed.
 
-This workflow currently prepares only. The subsequent separately reviewed
-publication job must run in this repository's main-only `pypi` environment,
-receive only the same-run artifact and verified checksum output, and call
-the shared publisher from an immutable **released** Collaboration Guidelines
-tag. It must have only `id-token: write`, never execute package code, and not
-rebuild distributions. The pending publisher's workflow filename is
-`publish-pypi.yml`. No PyPI token, registry changes, or new permissions are
-needed in preparation.
+Health 1.5.0 is not eligible. Its wheel needs Common 1.0.0, which is unavailable
+on PyPI, and its source has a GitHub-only build dependency. Complete the
+Common and host migration in Health #56 before activating this workflow.
+Do not replace any existing release files. The next ordinary verified GitHub
+release automatically enters this flow.
+
+## Retry an existing run
+
+Open the receiver run linked by the dispatch job. If no file reached PyPI,
+re-run the failed jobs of that **original receiver run** within 30 days of
+the initial run, while its artifact is retained. Never create a new dispatch,
+replace a release asset, or build replacement upload files. A publish-only
+retry uses the original artifact ID and trusted checksums; a preparation retry
+redownloads and checks the same immutable release files again.
+
+First check PyPI's file list and SHA-256 hashes if an upload may have partially
+succeeded. If both hashes match, no retry is needed. If only one file exists,
+the digests differ, or the run or artifact is no longer available, stop and
+investigate instead of blindly retrying. The [GitHub rerun limit](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs)
+also applies to this protected-main run.

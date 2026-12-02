@@ -1,31 +1,35 @@
 # SPDX-License-Identifier: Apache-2.0
-name: Prepare verified Health publication to PyPI
+name: Publish verified Health distributions to PyPI
+run-name: PyPI ${{ inputs.release_tag }} @ ${{ inputs.source_sha }}
 on:
   workflow_dispatch:
     inputs:
-      version:
-        description: Existing immutable Health release version (X.Y.Z)
+      release_tag:
+        description: Existing immutable Health release tag (vX.Y.Z)
+        required: true
+        type: string
+      source_sha:
+        description: Exact source commit of the verified release
+        required: true
+        type: string
+      release_run_id:
+        description: Trusted same-repository dispatch workflow run
         required: true
         type: string
 permissions: {}
-concurrency:
-  group: health-pypi
-  cancel-in-progress: false
 jobs:
   prepare:
     if: >-
       github.repository == 'Living-Proof-Labs/livingproof-health' &&
       github.ref == 'refs/heads/main' && github.ref_protected &&
-      github.event_name == 'workflow_dispatch'
+      github.event_name == 'workflow_dispatch' && github.actor == 'github-actions[bot]'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       actions: read
       contents: read
-    env:
-      VERSION: ${{ inputs.version }}
     outputs:
-      artifact: health-pypi-distributions
+      artifact-id: ${{ steps.retain.outputs.artifact-id }}
       checksums: ${{ steps.stage.outputs.checksums }}
     steps:
       # This read-only workflow uses the hosted Ubuntu fallback under #4.
@@ -36,23 +40,17 @@ jobs:
           fetch-tags: true
       - name: Check the preparation contract
         run: python -m unittest tools.test_prepare_pypi
-      - name: Authenticate immutable release and successful main verification
+      - name: Authenticate the upstream handoff and terminal GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          RELEASE_RUN_ID: ${{ inputs.release_run_id }}
         run: |
-          if [[ ! $VERSION =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
-            echo "Use an existing stable Health release version: X.Y.Z." >&2
-            exit 1
-          fi
-          tag="v$VERSION"
-          source_commit="$(git rev-parse --verify "refs/tags/${tag}^{commit}")"
-          git merge-base --is-ancestor "$source_commit" HEAD
-          gh api \
-            "repos/$GITHUB_REPOSITORY/actions/workflows/verify.yml/runs?head_sha=$source_commit&event=push&branch=main&status=success" \
-            --jq '.workflow_runs[] | [.head_sha, .head_branch, .event, .conclusion] | @tsv' \
-            > "$RUNNER_TEMP/health-verify-runs"
-          grep -Fxq "$(printf '%s\tmain\tpush\tsuccess' "$source_commit")" \
-            "$RUNNER_TEMP/health-verify-runs"
+          python3 -m tools.pypi_handoff authenticate
+          tag="$TAG"
+          VERSION="${tag#v}"
+          printf 'VERSION=%s\nSOURCE_COMMIT=%s\n' "$VERSION" "$SOURCE_SHA" >> "$GITHUB_ENV"
           gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" > "$RUNNER_TEMP/health-release.json"
           jq -e --arg tag "$tag" '
             .tag_name == $tag and .immutable == true and .draft == false and
@@ -62,7 +60,6 @@ jobs:
             --pattern "livingproof_health-${VERSION}-py3-none-any.whl" \
             --pattern "livingproof_health-${VERSION}.tar.gz" \
             --pattern SHA256SUMS --dir "$RUNNER_TEMP/health-release"
-          printf 'SOURCE_COMMIT=%s\n' "$source_commit" >> "$GITHUB_ENV"
       - name: Stage exact authenticated Health distributions
         id: stage
         run: |
@@ -88,12 +85,34 @@ jobs:
             )
           done
       - name: Retain only passing Python distributions
+        id: retain
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: health-pypi-distributions
+          name: health-pypi-distributions-${{ github.run_attempt }}
           path: pypi-dist/
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 30
 
-  # The publishing job is intentionally absent. Add the reviewed shared composite
-  # in a separate OIDC-only job once it is available at an immutable published tag.
+  publish:
+    needs: prepare
+    if: >-
+      github.repository == 'Living-Proof-Labs/livingproof-health' &&
+      github.ref == 'refs/heads/main' && github.ref_protected &&
+      github.event_name == 'workflow_dispatch' && github.actor == 'github-actions[bot]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency:
+      group: health-pypi-${{ inputs.source_sha }}
+      cancel-in-progress: false
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ needs.prepare.outputs.artifact-id }}
+          path: pypi-dist/
+          merge-multiple: true
+      - uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-pypi@v9.14.0
+        with:
+          checksums: ${{ needs.prepare.outputs.checksums }}
