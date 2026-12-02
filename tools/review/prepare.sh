@@ -8,4 +8,6 @@ host_wheel="$(python -m tools.host_wheel /tmp/health-wheels)"
 # Prime build and installation caches without invoking the installed application.
 uv build --offline --wheel --out-dir /tmp/health-build
 uv venv --python /usr/local/bin/python --no-python-downloads /tmp/health-install
-uv pip install --python /tmp/health-install/bin/python "$host_wheel" /tmp/health-build/*.whl
+# Warm precisely what the offline installed-host test will ask uv to resolve.
+common="$(python -c 'from tools.host_wheel import locked_common; print(locked_common())')"
+uv pip install --python /tmp/health-install/bin/python "$host_wheel" /tmp/health-build/*.whl "$common"
