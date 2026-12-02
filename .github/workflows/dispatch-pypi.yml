@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 name: Queue Health PyPI publication
-run-name: Health PyPI handoff @ ${{ github.event.workflow_run.head_sha }} (Verify ${{ github.event.workflow_run.id }})
+run-name: >-
+  Health PyPI handoff @ ${{ github.event.workflow_run.head_sha }}
+  (Verify ${{ github.event.workflow_run.id }} attempt ${{ github.event.workflow_run.run_attempt }})
 on:
   workflow_run:
     workflows: [Verify]
@@ -40,6 +42,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERIFY_RUN_ID: ${{ github.event.workflow_run.id }}
+          VERIFY_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
           SOURCE_SHA: ${{ github.event.workflow_run.head_sha }}
         run: python3 -m tools.pypi_handoff discover
 

@@ -12,7 +12,7 @@ VERIFY = ".github/workflows/verify.yml"
 RELAY = ".github/workflows/dispatch-pypi.yml"
 STABLE = re.compile(r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 SHA = re.compile(r"[0-9a-f]{40}")
-RUN = re.compile(r"[1-9][0-9]*")
+RUN = re.compile(r"[1-9][0-9]{0,19}")
 
 
 def require(condition, message):
@@ -42,18 +42,22 @@ def trusted_run(run, run_id, repo_id, path, event):
     )
 
 
-def verify_publisher(run_id, sha, repo_id, request=api):
-    require(RUN.fullmatch(run_id) and SHA.fullmatch(sha), "Invalid release run or source")
-    path = f"actions/runs/{run_id}"
+def verify_publisher(run_id, attempt, sha, repo_id, request=api):
+    require(
+        RUN.fullmatch(run_id) and RUN.fullmatch(attempt) and SHA.fullmatch(sha),
+        "Invalid release run, attempt or source",
+    )
+    path = f"actions/runs/{run_id}/attempts/{attempt}"
     run = request(path)
     trusted_run(run, run_id, repo_id, VERIFY, "push")
     require(
-        run.get("head_sha") == sha
+        str(run.get("run_attempt")) == attempt
+        and run.get("head_sha") == sha
         and run.get("status") == "completed"
         and run.get("conclusion") == "success",
-        "Health Verify must have completed successfully at the exact release source",
+        "The exact Health Verify attempt must have completed successfully at the release source",
     )
-    evidence = request(f"{path}/jobs?filter=latest&per_page=100")
+    evidence = request(f"{path}/jobs?per_page=100")
     jobs = evidence["jobs"]
     require(evidence["total_count"] == len(jobs), "Incomplete workflow job response")
     publishers = [job for job in jobs if job.get("name") == "publish"]
@@ -82,8 +86,8 @@ def resolve_tag(sha, command=git):
     return tag
 
 
-def discover(run_id, sha, repo_id, request=api, command=git):
-    if not verify_publisher(run_id, sha, repo_id, request):
+def discover(run_id, attempt, sha, repo_id, request=api, command=git):
+    if not verify_publisher(run_id, attempt, sha, repo_id, request):
         return ""
     return resolve_tag(sha, command)
 
@@ -100,14 +104,14 @@ def authenticate(relay_id, tag, sha, repo_id, request=api, command=git):
     relay = request(f"actions/runs/{relay_id}")
     trusted_run(relay, relay_id, repo_id, RELAY, "workflow_run")
     matched = re.fullmatch(
-        rf"Health PyPI handoff @ {sha} \(Verify ([1-9][0-9]*)\)",
+        rf"Health PyPI handoff @ {sha} \(Verify ({RUN.pattern}) attempt ({RUN.pattern})\)",
         relay.get("display_title", ""),
     )
-    require(matched, "Dispatch does not name the same source and its Verify run")
+    require(matched, "Dispatch does not name the same source, Verify run and attempt")
     # The dispatch job itself might still be returning the GitHub receipt.
-    # Independently require its producer's terminal success and completed publish.
+    # Independently require the original producer attempt's terminal success and publish.
     require(
-        verify_publisher(matched[1], sha, repo_id, request),
+        verify_publisher(matched[1], matched[2], sha, repo_id, request),
         "GitHub publication was skipped for the claimed release",
     )
     require(resolve_tag(sha, command) == tag, "Dispatch names the wrong release tag")
@@ -125,7 +129,9 @@ def main():
             "Expected Health repository identity",
         )
         if args.operation == "discover":
-            tag = discover(os.environ["VERIFY_RUN_ID"], sha, repo_id)
+            tag = discover(
+                os.environ["VERIFY_RUN_ID"], os.environ["VERIFY_RUN_ATTEMPT"], sha, repo_id
+            )
             if tag:
                 with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
                     output.write(f"tag={tag}\n")

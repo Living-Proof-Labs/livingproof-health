@@ -11,8 +11,9 @@ source SHA, and dispatch run ID. Successful Verify runs that did not create a
 release do nothing. The dispatch and PyPI runs cannot block the release.
 
 The receiver accepts only that same repository's GitHub Actions bot dispatch.
-It independently checks the exact upstream Verify run's terminal success,
-GitHub publishing job, tag and source; validates the public immutable
+The dispatch run title records the exact Verify run, attempt and source SHA.
+The receiver checks that attempt's terminal success and GitHub publishing job,
+then verifies the tag and source. It validates the public immutable
 release, GitHub asset digests, manifest, and embedded provenance; and tests
 clean wheel and source installations using the public PyPI index. Any source
 build during installation is for validation only. Only the original wheel
@@ -34,7 +35,8 @@ re-run the failed jobs of that **original receiver run** within 30 days of
 the initial run, while its artifact is retained. Never create a new dispatch,
 replace a release asset, or build replacement upload files. A publish-only
 retry uses the original artifact ID and trusted checksums; a preparation retry
-redownloads and checks the same immutable release files again.
+redownloads and checks the same immutable release files again. A later rerun
+of Verify cannot replace or invalidate the original attempt's evidence.
 
 First check PyPI's file list and SHA-256 hashes if an upload may have partially
 succeeded. If both hashes match, no retry is needed. If only one file exists,
