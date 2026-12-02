@@ -137,16 +137,35 @@ class PreparePypiTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "without direct URLs"):
             stage_release(release, source, self.output, version=VERSION, commit=COMMIT)
 
-    def test_workflow_can_prepare_but_not_publish(self):
-        workflow = (
-            Path(__file__).resolve().parents[1] / ".github/workflows/publish-pypi.yml"
-        ).read_text()
-        self.assertIn("workflow_dispatch:", workflow)
-        self.assertIn("github.ref == 'refs/heads/main' && github.ref_protected", workflow)
-        self.assertNotIn("id-token: write", workflow)
-        self.assertNotIn("pypa/gh-action-pypi-publish", workflow)
-        self.assertIn("branch=main&status=success", workflow)
-        self.assertIn("--index-url https://pypi.org/simple", workflow)
+    def test_handoff_and_publisher_are_separated(self):
+        root = Path(__file__).resolve().parents[1] / ".github/workflows"
+        receiver = (root / "publish-pypi.yml").read_text()
+        relay = (root / "dispatch-pypi.yml").read_text()
+        preparation, publisher = receiver.split("\n  publish:\n")
+        identify, dispatch = relay.split("\n  dispatch:\n")
+
+        self.assertIn("workflow_run:", identify)
+        self.assertIn("github.event.workflow_run.conclusion == 'success'", identify)
+        self.assertNotIn("actions: write", identify)
+        self.assertIn("actions: write", dispatch)
+        self.assertNotIn("id-token:", relay)
+        self.assertIn("/dispatch-pypi@v9.14.0", dispatch)
+
+        self.assertIn("workflow_dispatch:", preparation)
+        self.assertIn("python3 -m tools.pypi_handoff authenticate", preparation)
+        self.assertIn("--index-url https://pypi.org/simple", preparation)
+        self.assertIn("retention-days: 30", preparation)
+        self.assertNotIn("id-token:", preparation)
+        for job in (preparation, publisher):
+            self.assertIn("github.ref == 'refs/heads/main' && github.ref_protected", job)
+            self.assertIn("github.actor == 'github-actions[bot]'", job)
+        self.assertIn("id-token: write", publisher)
+        self.assertIn("environment: pypi", publisher)
+        self.assertIn("artifact-ids: ${{ needs.prepare.outputs.artifact-id }}", publisher)
+        self.assertIn("checksums: ${{ needs.prepare.outputs.checksums }}", publisher)
+        self.assertIn("/publish-pypi@v9.14.0", publisher)
+        self.assertNotIn("actions/checkout", publisher)
+        self.assertNotIn("run:", publisher)
 
 
 if __name__ == "__main__":
