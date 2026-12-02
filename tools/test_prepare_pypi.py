@@ -4,6 +4,7 @@
 import hashlib
 import io
 import json
+import re
 from pathlib import Path
 import tarfile
 from tempfile import TemporaryDirectory
@@ -11,6 +12,7 @@ import unittest
 from zipfile import ZipFile
 
 from tools.prepare_pypi import REPO, SUMS, VIEWER, stage_release
+from tools.pypi_handoff import STABLE
 
 VERSION = "1.5.0"
 COMMIT = "a" * 40
@@ -138,9 +140,10 @@ class PreparePypiTests(unittest.TestCase):
             stage_release(release, source, self.output, version=VERSION, commit=COMMIT)
 
     def test_handoff_and_publisher_are_separated(self):
-        root = Path(__file__).resolve().parents[1] / ".github/workflows"
-        receiver = (root / "publish-pypi.yml").read_text()
-        relay = (root / "dispatch-pypi.yml").read_text()
+        root = Path(__file__).resolve().parents[1]
+        workflows = root / ".github/workflows"
+        receiver = (workflows / "publish-pypi.yml").read_text()
+        relay = (workflows / "dispatch-pypi.yml").read_text()
         preparation, publisher = receiver.split("\n  publish:\n")
         identify, dispatch = relay.split("\n  dispatch:\n")
 
@@ -149,7 +152,17 @@ class PreparePypiTests(unittest.TestCase):
         self.assertNotIn("actions: write", identify)
         self.assertIn("actions: write", dispatch)
         self.assertNotIn("id-token:", relay)
-        self.assertIn("/dispatch-pypi@v9.14.0", dispatch)
+        (preset,) = json.loads((root / "renovate.json").read_text())["extends"]
+        source, _, tag = preset.partition("#")
+        self.assertEqual(
+            source, "github>Living-Proof-Labs/collaboration-guidelines:renovate-preset"
+        )
+        self.assertIsNotNone(STABLE.fullmatch(tag))
+        dispatch_action = (
+            "      - uses: Living-Proof-Labs/collaboration-guidelines/"
+            f".github/actions/dispatch-pypi@{tag}"
+        )
+        self.assertRegex(dispatch, rf"(?m)^{re.escape(dispatch_action)}[ \t]*$")
 
         self.assertIn("workflow_dispatch:", preparation)
         self.assertIn("python3 -m tools.pypi_handoff authenticate", preparation)
