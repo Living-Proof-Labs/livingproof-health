@@ -1,0 +1,99 @@
+# SPDX-License-Identifier: Apache-2.0
+name: Prepare verified Health publication to PyPI
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Existing immutable Health release version (X.Y.Z)
+        required: true
+        type: string
+permissions: {}
+concurrency:
+  group: health-pypi
+  cancel-in-progress: false
+jobs:
+  prepare:
+    if: >-
+      github.repository == 'Living-Proof-Labs/livingproof-health' &&
+      github.ref == 'refs/heads/main' && github.ref_protected &&
+      github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+    env:
+      VERSION: ${{ inputs.version }}
+    outputs:
+      artifact: health-pypi-distributions
+      checksums: ${{ steps.stage.outputs.checksums }}
+    steps:
+      # This read-only workflow uses the hosted Ubuntu fallback under #4.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          fetch-tags: true
+      - name: Check the preparation contract
+        run: python -m unittest tools.test_prepare_pypi
+      - name: Authenticate immutable release and successful main verification
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ ! $VERSION =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "Use an existing stable Health release version: X.Y.Z." >&2
+            exit 1
+          fi
+          tag="v$VERSION"
+          source_commit="$(git rev-parse --verify "refs/tags/${tag}^{commit}")"
+          git merge-base --is-ancestor "$source_commit" HEAD
+          gh api \
+            "repos/$GITHUB_REPOSITORY/actions/workflows/verify.yml/runs?head_sha=$source_commit&event=push&branch=main&status=success" \
+            --jq '.workflow_runs[] | [.head_sha, .head_branch, .event, .conclusion] | @tsv' \
+            > "$RUNNER_TEMP/health-verify-runs"
+          grep -Fxq "$(printf '%s\tmain\tpush\tsuccess' "$source_commit")" \
+            "$RUNNER_TEMP/health-verify-runs"
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" > "$RUNNER_TEMP/health-release.json"
+          jq -e --arg tag "$tag" '
+            .tag_name == $tag and .immutable == true and .draft == false and
+            .prerelease == false and (.published_at | type == "string")
+          ' "$RUNNER_TEMP/health-release.json" > /dev/null
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" \
+            --pattern "livingproof_health-${VERSION}-py3-none-any.whl" \
+            --pattern "livingproof_health-${VERSION}.tar.gz" \
+            --pattern SHA256SUMS --dir "$RUNNER_TEMP/health-release"
+          printf 'SOURCE_COMMIT=%s\n' "$source_commit" >> "$GITHUB_ENV"
+      - name: Stage exact authenticated Health distributions
+        id: stage
+        run: |
+          python -m tools.prepare_pypi --release "$RUNNER_TEMP/health-release.json" \
+            --input "$RUNNER_TEMP/health-release" --output pypi-dist
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          version: '0.13.10'
+      - name: Validate metadata and clean PyPI-index installs
+        run: |
+          uvx --from twine==6.2.0 twine check --strict pypi-dist/*
+          for extension in whl tar.gz; do
+            environment="$RUNNER_TEMP/health-${extension}"
+            uv --no-config venv --python 3.12 --no-python-downloads "$environment"
+            uv --no-config --no-cache pip install --python "$environment/bin/python" \
+              --index-url https://pypi.org/simple "pypi-dist/"*."$extension"
+            uv --no-config pip check --python "$environment/bin/python"
+            (
+              cd "$RUNNER_TEMP"
+              "$environment/bin/python" -c \
+                'import importlib.metadata as m, os; assert m.version("livingproof-health") == os.environ["VERSION"]'
+              "$environment/bin/livingproof-health" --help
+            )
+          done
+      - name: Retain only passing Python distributions
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: health-pypi-distributions
+          path: pypi-dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  # The publishing job is intentionally absent. Add the reviewed shared composite
+  # in a separate OIDC-only job once it is available at an immutable published tag.
