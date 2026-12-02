@@ -167,6 +167,18 @@ class PreparePypiTests(unittest.TestCase):
         self.assertIn("workflow_dispatch:", preparation)
         self.assertIn("python3 -m tools.pypi_handoff authenticate", preparation)
         self.assertIn("--index-url https://pypi.org/simple", preparation)
+        metadata = (
+            r"(?m)^      - uses: Living-Proof-Labs/collaboration-guidelines/"
+            r"\.github/actions/check-pypi-metadata@[0-9a-f]{40} # v[0-9]+\.[0-9]+\.[0-9]+$"
+        )
+        (metadata_step,) = re.findall(metadata, preparation)
+        self.assertLess(preparation.index("id: stage"), preparation.index(metadata_step))
+        self.assertLess(
+            preparation.index("uses: astral-sh/setup-uv@"), preparation.index(metadata_step)
+        )
+        self.assertLess(preparation.index(metadata_step), preparation.index("uv --no-config venv"))
+        self.assertNotIn("twine check", preparation)
+        self.assertNotIn("check-pypi-metadata", publisher)
         self.assertIn("retention-days: 30", preparation)
         self.assertNotIn("id-token:", preparation)
         for job in (preparation, publisher):
