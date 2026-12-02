@@ -8,6 +8,7 @@ to downloading the pinned host release with LIVINGPROOF_NETWORK=1 (run explicitl
 import json
 import os
 from pathlib import Path
+import shlex
 import shutil
 import subprocess
 import sys
@@ -24,6 +25,49 @@ def _has_wheels_or_network() -> bool:
         bool(os.environ.get("LIVINGPROOF_WHEEL_DIR"))
         or os.environ.get("LIVINGPROOF_NETWORK") == "1"
     )
+
+
+def test_review_prepare_warms_exact_common_from_the_lock(tmp_path):
+    """Execute the warmer command wiring without downloading or running a recording."""
+    path = tmp_path / "bin"
+    path.mkdir()
+    python = (
+        "#!/bin/sh\n"
+        'case "$*" in\n'
+        '  "-c from tools.review.zstd_probes import containment; print(containment(offline=False))") exit 0 ;;\n'
+        '  "-m tools.host_wheel /tmp/health-wheels") echo /fixture/host.whl; exit 0 ;;\n'
+        "esac\n"
+        f'exec {shlex.quote(sys.executable)} "$@"\n'
+    )
+    uv = (
+        "#!/bin/sh\n"
+        'if [ "$1 $2" = "pip install" ]; then printf "%s\\n" "$@" > "$WARM_ARGUMENTS"; fi\n'
+    )
+    for name, script in {"python": python, "task": "#!/bin/sh\nexit 0\n", "uv": uv}.items():
+        executable = path / name
+        executable.write_text(script)
+        executable.chmod(0o755)
+    arguments = tmp_path / "warm-arguments"
+    subprocess.run(
+        ["bash", ROOT / "tools/review/prepare.sh"],
+        cwd=ROOT,
+        env={
+            **os.environ,
+            "PATH": f"{path}{os.pathsep}{os.environ['PATH']}",
+            "WARM_ARGUMENTS": str(arguments),
+        },
+        check=True,
+    )
+    install = arguments.read_text().splitlines()
+    assert install[:5] == [
+        "pip",
+        "install",
+        "--python",
+        "/tmp/health-install/bin/python",
+        "/fixture/host.whl",
+    ]
+    assert install[-1] == locked_common()
+    assert install[-2].startswith("/tmp/health-build/")
 
 
 @pytest.mark.skipif(
