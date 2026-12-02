@@ -24,7 +24,13 @@ def obtain_host_wheel(destination: Path) -> Path:
     url = wheel["url"]
     filename = Path(urlsplit(url).path).name
     expected = f"livingproof-{host['version']}-py3-none-any.whl"
-    if filename != expected or url != host["source"]["url"]:
+    source = host["source"]
+    registry_wheel = (
+        source == {"registry": "https://pypi.org/simple"}
+        and urlsplit(url).scheme == "https"
+        and urlsplit(url).netloc == "files.pythonhosted.org"
+    )
+    if filename != expected or not (url == source.get("url") or registry_wheel):
         raise SystemExit("uv.lock does not describe the supported Living Proof wheel")
     algorithm, digest = wheel["hash"].split(":", 1)
     if algorithm != "sha256":
