@@ -11,38 +11,11 @@ import subprocess
 import sys
 import tarfile
 import tempfile
-from urllib.request import urlopen
 import zipfile
 
+from tools.host_wheel import locked_common, obtain_host_wheel
+
 ROOT = Path(__file__).resolve().parents[1]
-
-HOST_WHEEL = "livingproof-1.5.4-py3-none-any.whl"
-HOST_URL = "https://github.com/Living-Proof-Labs/livingproof/releases/download/v1.5.4/" + HOST_WHEEL
-HOST_SHA256 = "f01fa04a78254047a2c062478556107d036be18af98f3f8a3ddb5b0d11266639"
-
-COMMON_WHEEL = "livingproof_common-1.0.0-py3-none-any.whl"
-COMMON_URL = (
-    "https://github.com/Living-Proof-Labs/livingproof-common/releases/download/v1.0.0/"
-    + COMMON_WHEEL
-)
-COMMON_SHA256 = "8b7795748b54eeb89610f3716245f45db48ac0474465a5abbf974e7075c1476c"
-
-
-def _obtain_wheel(tmp_path: Path, filename: str, url: str, expected_sha256: str) -> Path:
-    wheel_dir = os.environ.get("LIVINGPROOF_WHEEL_DIR")
-    if wheel_dir:
-        candidate = Path(wheel_dir) / filename
-        if not candidate.is_file():
-            raise SystemExit(f"Expected {filename} in LIVINGPROOF_WHEEL_DIR ({wheel_dir})")
-        content = candidate.read_bytes()
-    else:
-        content = urlopen(url, timeout=60).read()
-    actual_sha256 = hashlib.sha256(content).hexdigest()
-    if actual_sha256 != expected_sha256:
-        raise SystemExit(f"{filename} checksum mismatch: {actual_sha256}")
-    target = tmp_path / filename
-    target.write_bytes(content)
-    return target
 
 
 def require_recorded_release(provenance, version, commit):
@@ -139,8 +112,7 @@ def main() -> None:
         uv = shutil.which("uv")
         if not uv:
             raise SystemExit("uv is required for isolated package smoke verification")
-        host_wheel = _obtain_wheel(tmp_path, HOST_WHEEL, HOST_URL, HOST_SHA256)
-        common_wheel = _obtain_wheel(tmp_path, COMMON_WHEEL, COMMON_URL, COMMON_SHA256)
+        host_wheel = obtain_host_wheel(tmp_path)
 
         env_dir = tmp_path / "venv"
         subprocess.run(
@@ -155,7 +127,7 @@ def main() -> None:
         install_cmd = [uv, "pip", "install", "--python", str(python)]
         if os.environ.get("LIVINGPROOF_WHEEL_DIR"):
             install_cmd.append("--offline")
-        install_cmd.extend([str(host_wheel), str(wheel), str(common_wheel)])
+        install_cmd.extend([str(host_wheel), str(wheel), locked_common()])
         subprocess.run(install_cmd, check=True, capture_output=True)
         subprocess.run([uv, "pip", "check", "--python", str(python)], check=True)
 

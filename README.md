@@ -115,18 +115,19 @@ directly without nested Docker. Adversarial workers verify the actual cgroup lim
 ### Isolated wheel and host plugin verification
 
 `tests/test_host_integration.py` builds a wheel of `livingproof-health`, installs
-it alongside the pinned `livingproof` (`v1.5.4`) and `livingproof-common`
-(`v1.0.0`) wheels into a clean virtual environment, checks dependency
-consistency with `uv pip check`, and exercises lightweight discovery, `--help`,
+it alongside the GitHub release wheel for `livingproof` and the PyPI
+release of `livingproof-common` from `uv.lock` in a clean virtual environment,
+checks dependency consistency with `uv pip check`, and exercises lightweight discovery, `--help`,
 `--version`, bash completion, the no-command response, and replay/seek/assessment through the installed package.
 
-Inside that constrained container, run online against the checksum-pinned GitHub releases:
+Inside that constrained container, run online with the checksum-pinned GitHub host wheel and PyPI dependencies:
 
 ```sh
 LIVINGPROOF_NETWORK=1 task verify
 ```
 
-Or offline against pre-downloaded, checksum-verified wheels in a local directory:
+Or offline with the checksum-verified host wheel in a local directory and a warmed
+uv cache:
 
 ```sh
 LIVINGPROOF_WHEEL_DIR=/path/to/wheels task verify
