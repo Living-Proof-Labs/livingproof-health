@@ -1,0 +1,118 @@
+# SPDX-License-Identifier: Apache-2.0
+name: Publish verified Health distributions to PyPI
+run-name: PyPI ${{ inputs.release_tag }} @ ${{ inputs.source_sha }}
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing immutable Health release tag (vX.Y.Z)
+        required: true
+        type: string
+      source_sha:
+        description: Exact source commit of the verified release
+        required: true
+        type: string
+      release_run_id:
+        description: Trusted same-repository dispatch workflow run
+        required: true
+        type: string
+permissions: {}
+jobs:
+  prepare:
+    if: >-
+      github.repository == 'Living-Proof-Labs/livingproof-health' &&
+      github.ref == 'refs/heads/main' && github.ref_protected &&
+      github.event_name == 'workflow_dispatch' && github.actor == 'github-actions[bot]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      artifact-id: ${{ steps.retain.outputs.artifact-id }}
+      checksums: ${{ steps.stage.outputs.checksums }}
+    steps:
+      # This read-only workflow uses the hosted Ubuntu fallback under #4.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          fetch-tags: true
+      - name: Check the preparation contract
+        run: python -m unittest tools.test_prepare_pypi
+      - name: Authenticate the upstream handoff and terminal GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          RELEASE_RUN_ID: ${{ inputs.release_run_id }}
+        run: |
+          python3 -m tools.pypi_handoff authenticate
+          tag="$TAG"
+          VERSION="${tag#v}"
+          printf 'VERSION=%s\nSOURCE_COMMIT=%s\n' "$VERSION" "$SOURCE_SHA" >> "$GITHUB_ENV"
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" > "$RUNNER_TEMP/health-release.json"
+          jq -e --arg tag "$tag" '
+            .tag_name == $tag and .immutable == true and .draft == false and
+            .prerelease == false and (.published_at | type == "string")
+          ' "$RUNNER_TEMP/health-release.json" > /dev/null
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" \
+            --pattern "livingproof_health-${VERSION}-py3-none-any.whl" \
+            --pattern "livingproof_health-${VERSION}.tar.gz" \
+            --pattern SHA256SUMS --dir "$RUNNER_TEMP/health-release"
+      - name: Stage exact authenticated Health distributions
+        id: stage
+        run: |
+          python -m tools.prepare_pypi --release "$RUNNER_TEMP/health-release.json" \
+            --input "$RUNNER_TEMP/health-release" --output pypi-dist
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          version: '0.13.10'
+      - name: Validate metadata and clean PyPI-index installs
+        run: |
+          uvx --from twine==6.2.0 twine check --strict pypi-dist/*
+          for extension in whl tar.gz; do
+            environment="$RUNNER_TEMP/health-${extension}"
+            uv --no-config venv --python 3.12 --no-python-downloads "$environment"
+            uv --no-config --no-cache pip install --python "$environment/bin/python" \
+              --index-url https://pypi.org/simple "pypi-dist/"*."$extension"
+            uv --no-config pip check --python "$environment/bin/python"
+            (
+              cd "$RUNNER_TEMP"
+              "$environment/bin/python" -c \
+                'import importlib.metadata as m, os; assert m.version("livingproof-health") == os.environ["VERSION"]'
+              "$environment/bin/livingproof-health" --help
+            )
+          done
+      - name: Retain only passing Python distributions
+        id: retain
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: health-pypi-distributions-${{ github.run_attempt }}
+          path: pypi-dist/
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    needs: prepare
+    if: >-
+      github.repository == 'Living-Proof-Labs/livingproof-health' &&
+      github.ref == 'refs/heads/main' && github.ref_protected &&
+      github.event_name == 'workflow_dispatch' && github.actor == 'github-actions[bot]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency:
+      group: health-pypi-${{ inputs.source_sha }}
+      cancel-in-progress: false
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ needs.prepare.outputs.artifact-id }}
+          path: pypi-dist/
+          merge-multiple: true
+      - uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-pypi@v9.14.0
+        with:
+          checksums: ${{ needs.prepare.outputs.checksums }}

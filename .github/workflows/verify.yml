@@ -37,6 +37,8 @@ jobs:
           # Full history and tags so hatch-vcs and provenance read release tags.
           fetch-depth: 0
           fetch-tags: true
+      - name: Test the isolated PyPI handoff contract without network or credentials
+        run: python3 -m unittest tools.test_pypi_handoff tools.test_prepare_pypi
       - name: Build local test image
         run: docker build --target development -t health-test .
       - name: Prepare dependencies inside constrained Docker
