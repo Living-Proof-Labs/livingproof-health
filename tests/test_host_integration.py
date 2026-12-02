@@ -27,7 +27,7 @@ def _has_wheels_or_network() -> bool:
     )
 
 
-def test_review_prepare_warms_exact_common_from_the_lock(tmp_path):
+def _assert_review_prepare_warms_exact_common_from_the_lock(tmp_path):
     """Execute the warmer command wiring without downloading or running a recording."""
     path = tmp_path / "bin"
     path.mkdir()
@@ -75,6 +75,7 @@ def test_review_prepare_warms_exact_common_from_the_lock(tmp_path):
     reason="requires LIVINGPROOF_NETWORK=1 or LIVINGPROOF_WHEEL_DIR",
 )
 def test_installed_wheel_discovered_and_run_by_host_cli(tmp_path):
+    _assert_review_prepare_warms_exact_common_from_the_lock(tmp_path)
     uv = shutil.which("uv")
     assert uv, "uv is required for isolated wheel installation verification"
 
