@@ -4,7 +4,7 @@ FROM node:22.23.5-bookworm-slim AS javascript-tools
 
 # Share Python, Task and system tools with the released Living Proof development image.
 # Keep Health's locked environment and the candidate package under test separate.
-FROM ghcr.io/living-proof-labs/livingproof:2.2.12-development@sha256:4b4f7c28f9e64db443a90ac70c0611a4fe1d932d8dd7545ab7144ac0c6297a89 AS development
+FROM ghcr.io/living-proof-labs/livingproof:2.2.13-development@sha256:78614e33d8417681484140bdb3615e2bd7c21f1a4fe2c1082a7194d5ebd01af1 AS development
 # Health's uv and Node versions are independent of the shared tooling base.
 COPY --from=uv-tools /uv /uvx /usr/local/bin/
 # Development-only engine for the ordinary JavaScript JSON/BigInt regression.
