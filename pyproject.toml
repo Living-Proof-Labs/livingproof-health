@@ -2,7 +2,7 @@
 requires = [
     "hatchling==1.27.0",
     "hatch-vcs==0.5.0",
-    "livingproof-common @ https://github.com/Living-Proof-Labs/livingproof-common/releases/download/v1.0.0/livingproof_common-1.0.0-py3-none-any.whl#sha256=8b7795748b54eeb89610f3716245f45db48ac0474465a5abbf974e7075c1476c",
+    "livingproof-common>=1.0.51",
 ]
 build-backend = "hatchling.build"
 
@@ -14,8 +14,8 @@ readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"
 dependencies = [
-    "livingproof-common==1.0.0",
-    "click==8.5.0",
+    "livingproof-common>=1.0.51",
+    "click==8.5.1",
     "mcap==1.3.0",
     "lz4==4.4.5",
     "zstandard==0.25.0",
@@ -39,7 +39,7 @@ path = "hatch_build.py"
 
 [dependency-groups]
 dev = [
-    "livingproof==1.5.4",
+    "livingproof==2.2.6",
     "livingproof-evaluator-scenario",
     "pytest==8.4.2",
     "ruff==0.14.2",
@@ -59,7 +59,6 @@ target-version = "py311"
 src = ["src", "tests", "tools"]
 
 [tool.uv.sources]
-livingproof-common = { url = "https://github.com/Living-Proof-Labs/livingproof-common/releases/download/v1.0.0/livingproof_common-1.0.0-py3-none-any.whl" }
 livingproof-evaluator-scenario = { git = "https://github.com/Living-Proof-Labs/livingproof-evaluator-scenario", rev = "v1.3.8" }
 
-livingproof = { url = "https://github.com/Living-Proof-Labs/livingproof/releases/download/v1.5.4/livingproof-1.5.4-py3-none-any.whl" }
+livingproof = { url = "https://github.com/Living-Proof-Labs/livingproof/releases/download/v2.2.6/livingproof-2.2.6-py3-none-any.whl" }

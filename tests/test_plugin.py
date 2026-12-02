@@ -5,6 +5,8 @@ from importlib.metadata import distribution
 
 import click
 from click.testing import CliRunner
+from packaging.requirements import Requirement
+from packaging.utils import canonicalize_name
 
 from livingproof_health.cli import health
 
@@ -29,15 +31,12 @@ def test_installed_plugin_metadata():
 
 def test_minimal_dependency_boundary():
     package = distribution("livingproof-health")
-    requirements = [
-        requirement.split(";")[0].strip().split()[0].split("==")[0].lower()
-        for requirement in (package.requires or [])
-    ]
+    parsed = map(Requirement, package.requires or [])
+    requirements = {canonicalize_name(requirement.name): requirement for requirement in parsed}
     assert "livingproof" not in requirements
-    for req in requirements:
-        if req == "livingproof-common":
-            continue
-        assert not any(marker in req for marker in DISALLOWED_DEPENDENCY_MARKERS), req
+    assert requirements["livingproof-common"].url is None
+    for name in requirements.keys() - {"livingproof-common"}:
+        assert not any(marker in name for marker in DISALLOWED_DEPENDENCY_MARKERS), name
 
 
 def test_help_is_useful():
