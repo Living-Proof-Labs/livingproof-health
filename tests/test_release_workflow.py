@@ -10,6 +10,7 @@ import sys
 
 import pytest
 
+from tools.release_check import SEMVER
 from tools.release_check import main as release_check_main
 from tools.release_check import require_verified_release
 from tools.smoke import require_recorded_release
@@ -30,16 +31,26 @@ def _job_block(text: str, job: str) -> str:
     return text[start:end]
 
 
-def test_release_workflow_pins_same_guidelines_tag_as_renovate():
+def _guidelines_tag() -> str:
     renovate = json.loads(RENOVATE.read_text(encoding="utf-8"))
     (preset,) = renovate["extends"]
-    preset_tag = preset.rsplit("#", 1)[1]
-    text = WORKFLOW.read_text(encoding="utf-8")
-    expected_uses = (
-        f"Living-Proof-Labs/collaboration-guidelines/.github/workflows/"
-        f"semantic-release.yml@{preset_tag}"
-    )
-    assert expected_uses in text
+    source, separator, tag = preset.partition("#")
+    assert source == "github>Living-Proof-Labs/collaboration-guidelines:renovate-preset"
+    assert separator and tag.startswith("v") and SEMVER.fullmatch(tag[1:])
+    return tag
+
+
+def _guidelines_use_position(block: str, path: str, tag: str, *, indent: int) -> int:
+    reference = f"Living-Proof-Labs/collaboration-guidelines/.github/{path}@{tag}"
+    line = f"{' ' * indent}uses: {reference}"
+    match = re.search(rf"^{re.escape(line)}[ \t]*$", block, re.MULTILINE)
+    assert match, f"Expected exact Guidelines pin: {reference}"
+    return match.start()
+
+
+def test_release_workflow_pins_same_guidelines_tag_as_renovate():
+    release = _job_block(WORKFLOW.read_text(encoding="utf-8"), "release")
+    _guidelines_use_position(release, "workflows/semantic-release.yml", _guidelines_tag(), indent=4)
 
 
 def test_release_and_publish_run_on_main_pushes_and_not_on_pull_requests():
@@ -65,9 +76,14 @@ def test_release_and_publish_run_on_main_pushes_and_not_on_pull_requests():
     check = publish.index("python tools/release_check.py")
     package = publish.index("task package")
     smoke = publish.index("task smoke")
-    publish_action = publish.index(
-        "Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@v9.12.0"
-    )
+    publisher_path = "actions/publish-draft-release"
+    preset_tag = _guidelines_tag()
+    publish_action = _guidelines_use_position(publish, publisher_path, preset_tag, indent=8)
+    mismatched_tag = "v0.0.0" if preset_tag != "v0.0.0" else "v0.0.1"
+    for wrong_ref in (mismatched_tag, "main", f"{preset_tag}-rc.1"):
+        changed = publish.replace(f"{publisher_path}@{preset_tag}", f"{publisher_path}@{wrong_ref}")
+        with pytest.raises(AssertionError, match="Expected exact Guidelines pin"):
+            _guidelines_use_position(changed, publisher_path, preset_tag, indent=8)
     assert check < package < smoke < publish_action
     assert text.count("/.github/actions/publish-draft-release@") == 1
     assert "          asset-policy: strict\n" in publish
