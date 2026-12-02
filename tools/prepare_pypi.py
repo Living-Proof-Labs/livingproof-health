@@ -40,11 +40,14 @@ def _check_package_metadata(wheel: Path, sdist: Path, version: str, commit: str)
         if metadata["Name"] != "livingproof-health" or metadata["Version"] != version:
             raise ValueError("Wheel metadata must match the project and release version")
         _index_requirements(metadata.get_all("Requires-Dist", []))
-        require_recorded_release(
-            json.loads(archive.read("livingproof_health/_build_provenance.json")), version, commit
-        )
+        wheel_provenance = json.loads(archive.read("livingproof_health/_build_provenance.json"))
+        require_recorded_release(wheel_provenance, version, commit)
     with tarfile.open(sdist) as archive:
-        for name in ("pyproject.toml", "PKG-INFO"):
+        for name in (
+            "pyproject.toml",
+            "PKG-INFO",
+            "src/livingproof_health/_build_provenance.json",
+        ):
             members = [m for m in archive if m.name == f"{root}/{name}"]
             if len(members) != 1 or not members[0].isfile():
                 raise ValueError(f"Expected one regular {name} in source archive")
@@ -54,11 +57,13 @@ def _check_package_metadata(wheel: Path, sdist: Path, version: str, commit: str)
             if name == "pyproject.toml":
                 setup = tomllib.loads(data.decode("utf-8"))
                 _index_requirements(setup["build-system"]["requires"])
-            else:
+            elif name == "PKG-INFO":
                 meta = BytesParser().parsebytes(data)
                 if meta["Name"] != "livingproof-health" or meta["Version"] != version:
                     raise ValueError("Source metadata must match the project and release version")
                 _index_requirements(meta.get_all("Requires-Dist", []))
+            elif json.loads(data) != wheel_provenance:
+                raise ValueError("Source archive provenance differs from the authenticated wheel")
 
 
 def stage_release(

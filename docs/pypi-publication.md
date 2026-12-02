@@ -7,7 +7,8 @@ distributions; the existing release and viewer do not change. The manual
 `publish-pypi.yml` workflow accepts a stable version on protected `main`.
 Preparation requires the release's exact tag commit to be on `main` and
 have a successful main verification run. It checks GitHub asset digests,
-the published checksum manifest, and the wheel's embedded provenance.
+the published checksum manifest, and matching embedded provenance in the
+wheel and source archive.
 Only the wheel and source archive can enter the resulting artifact.
 
 Preparation separately installs both distributions into clean environments

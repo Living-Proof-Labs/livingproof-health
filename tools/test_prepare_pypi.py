@@ -20,19 +20,20 @@ SDIST = BASE + ".tar.gz"
 METADATA = b"Name: livingproof-health\nVersion: 1.5.0\nRequires-Dist: livingproof-common>=1.0.51\n"
 
 
-def _fixture(tmp_path, *, direct=False, source_commit=COMMIT):
+def _fixture(tmp_path, *, direct=False, wheel_commit=COMMIT, source_commit=COMMIT):
     source = tmp_path / "input"
     source.mkdir()
+
+    def record(revision):
+        return json.dumps(
+            {"package_version": VERSION, "identity": {"commit": revision, "state": "clean"}}
+        ).encode()
+
     with ZipFile(source / WHEEL, "w") as wheel:
         wheel.writestr(f"{BASE}.dist-info/METADATA", METADATA)
         wheel.writestr(
             "livingproof_health/_build_provenance.json",
-            json.dumps(
-                {
-                    "package_version": VERSION,
-                    "identity": {"commit": source_commit, "state": "clean"},
-                }
-            ),
+            record(wheel_commit),
         )
     requirement = (
         "livingproof-common @ https://example.invalid/common.whl"
@@ -41,7 +42,11 @@ def _fixture(tmp_path, *, direct=False, source_commit=COMMIT):
     )
     build = f'[build-system]\nrequires = ["{requirement}"]\n'.encode()
     with tarfile.open(source / SDIST, "w:gz") as archive:
-        for name, data in (("PKG-INFO", METADATA), ("pyproject.toml", build)):
+        for name, data in (
+            ("PKG-INFO", METADATA),
+            ("pyproject.toml", build),
+            ("src/livingproof_health/_build_provenance.json", record(source_commit)),
+        ):
             entry = tarfile.TarInfo(f"{BASE}/{name}")
             entry.size = len(data)
             archive.addfile(entry, io.BytesIO(data))
@@ -117,9 +122,14 @@ class PreparePypiTests(unittest.TestCase):
             stage_release(release, source, self.output, version=VERSION, commit=COMMIT)
         self.assertFalse(self.output.exists())
 
-    def test_refuses_wrong_embedded_commit(self):
-        source, release = _fixture(self.scratch, source_commit="b" * 40)
+    def test_refuses_wrong_wheel_embedded_commit(self):
+        source, release = _fixture(self.scratch, wheel_commit="b" * 40)
         with self.assertRaisesRegex(SystemExit, "Expected revision"):
+            stage_release(release, source, self.output, version=VERSION, commit=COMMIT)
+
+    def test_refuses_source_provenance_that_differs_from_wheel(self):
+        source, release = _fixture(self.scratch, source_commit="b" * 40)
+        with self.assertRaisesRegex(ValueError, "Source archive provenance differs"):
             stage_release(release, source, self.output, version=VERSION, commit=COMMIT)
 
     def test_refuses_source_install_that_needs_direct_url(self):
