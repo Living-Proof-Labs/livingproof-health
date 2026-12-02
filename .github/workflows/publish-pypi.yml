@@ -113,6 +113,6 @@ jobs:
           artifact-ids: ${{ needs.prepare.outputs.artifact-id }}
           path: pypi-dist/
           merge-multiple: true
-      - uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-pypi@v9.14.0
+      - uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-pypi@v9.14.1
         with:
           checksums: ${{ needs.prepare.outputs.checksums }}
