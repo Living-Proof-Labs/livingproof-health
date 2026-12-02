@@ -1,49 +1,22 @@
 # SPDX-License-Identifier: Apache-2.0
 """Verify installed wheel discovery and invocation with the real livingproof host CLI.
 
-Provide pre-downloaded checksum-verified wheels via LIVINGPROOF_WHEEL_DIR, or opt in
-to downloading pinned releases with LIVINGPROOF_NETWORK=1 (run explicitly in CI).
+Provide a pre-downloaded checksum-verified host wheel and a warmed uv cache via LIVINGPROOF_WHEEL_DIR, or opt in
+to downloading the pinned host release with LIVINGPROOF_NETWORK=1 (run explicitly in CI).
 """
 
-import hashlib
 import json
 import os
 from pathlib import Path
 import shutil
 import subprocess
 import sys
-from urllib.request import urlopen
 
 import pytest
 
+from tools.host_wheel import locked_common, obtain_host_wheel
+
 ROOT = Path(__file__).resolve().parents[1]
-
-HOST_WHEEL = "livingproof-1.5.4-py3-none-any.whl"
-HOST_URL = "https://github.com/Living-Proof-Labs/livingproof/releases/download/v1.5.4/" + HOST_WHEEL
-HOST_SHA256 = "f01fa04a78254047a2c062478556107d036be18af98f3f8a3ddb5b0d11266639"
-
-COMMON_WHEEL = "livingproof_common-1.0.0-py3-none-any.whl"
-COMMON_URL = (
-    "https://github.com/Living-Proof-Labs/livingproof-common/releases/download/v1.0.0/"
-    + COMMON_WHEEL
-)
-COMMON_SHA256 = "8b7795748b54eeb89610f3716245f45db48ac0474465a5abbf974e7075c1476c"
-
-
-def _obtain_wheel(tmp_path: Path, filename: str, url: str, expected_sha256: str) -> Path:
-    wheel_dir = os.environ.get("LIVINGPROOF_WHEEL_DIR")
-    if wheel_dir:
-        candidate = Path(wheel_dir) / filename
-        if not candidate.is_file():
-            pytest.fail(f"Expected {filename} in LIVINGPROOF_WHEEL_DIR ({wheel_dir})")
-        content = candidate.read_bytes()
-    else:
-        content = urlopen(url, timeout=60).read()
-    actual_sha256 = hashlib.sha256(content).hexdigest()
-    assert actual_sha256 == expected_sha256, f"{filename} checksum mismatch: {actual_sha256}"
-    target = tmp_path / filename
-    target.write_bytes(content)
-    return target
 
 
 def _has_wheels_or_network() -> bool:
@@ -76,8 +49,7 @@ def test_installed_wheel_discovered_and_run_by_host_cli(tmp_path):
         )
         return result
 
-    host_wheel = _obtain_wheel(tmp_path, HOST_WHEEL, HOST_URL, HOST_SHA256)
-    common_wheel = _obtain_wheel(tmp_path, COMMON_WHEEL, COMMON_URL, COMMON_SHA256)
+    host_wheel = obtain_host_wheel(tmp_path)
 
     wheels_dir = tmp_path / "wheels"
     run(uv, "build", "--offline", "--wheel", "--out-dir", wheels_dir, cwd=ROOT)
@@ -93,7 +65,7 @@ def test_installed_wheel_discovered_and_run_by_host_cli(tmp_path):
     install_args = [uv, "pip", "install", "--python", python]
     if os.environ.get("LIVINGPROOF_WHEEL_DIR"):
         install_args.append("--offline")
-    install_args.extend([host_wheel, health_wheel, common_wheel])
+    install_args.extend([host_wheel, health_wheel, locked_common()])
     run(*install_args)
     run(uv, "pip", "check", "--python", python)
 

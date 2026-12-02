@@ -33,7 +33,7 @@ tasks:
   smoke:
     desc: Verify dist/ artifacts, checksums, isolated installation, and host CLI replay
     cmds:
-      - uv run --locked --no-sync --no-python-downloads python tools/smoke.py
+      - uv run --locked --no-sync --no-python-downloads python -m tools.smoke
   dev:build:
     platforms: [linux]
     desc: Build the shared Docker development target
