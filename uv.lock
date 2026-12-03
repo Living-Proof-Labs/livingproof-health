@@ -35,22 +35,16 @@ wheels = [
 
 [[package]]
 name = "livingproof"
-version = "2.2.6"
-source = { url = "https://github.com/Living-Proof-Labs/livingproof/releases/download/v2.2.6/livingproof-2.2.6-py3-none-any.whl" }
+version = "2.2.8"
+source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "click" },
     { name = "livingproof-common" },
     { name = "packaging" },
 ]
+sdist = { url = "https://files.pythonhosted.org/packages/c3/6e/564df6ae0864887a50d7425c33120b8dc8ce1191736e9951ec56bda1c71f/livingproof-2.2.8.tar.gz", hash = "sha256:fd556beeb5f253889321278885eb2dc9d09a1931a4298c4a22c0eb0ea29e69c6", size = 187994, upload-time = "2026-12-02T08:34:10.188Z" }
 wheels = [
-    { url = "https://github.com/Living-Proof-Labs/livingproof/releases/download/v2.2.6/livingproof-2.2.6-py3-none-any.whl", hash = "sha256:3bc7b2ecc51a5b85be21ec300e16509697bb6cf3cb7f3d8afac3db29e8c5c797" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "click", specifier = "==8.5.1" },
-    { name = "livingproof-common" },
-    { name = "packaging", specifier = "==25.0" },
+    { url = "https://files.pythonhosted.org/packages/7f/1f/d0a35d2e547b8e68c97af935ac33a2a0b6dd3c0f1af7d02f9e307238c79c/livingproof-2.2.8-py3-none-any.whl", hash = "sha256:7c752af57be2d34629f9d04a79fc1c0d2b1cd357ba17f61348239fa3f6c6b77f", size = 25694, upload-time = "2026-12-02T08:34:09.184Z" },
 ]
 
 [[package]]
@@ -103,7 +97,7 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "livingproof", marker = "python_full_version >= '3.12'", url = "https://github.com/Living-Proof-Labs/livingproof/releases/download/v2.2.6/livingproof-2.2.6-py3-none-any.whl" },
+    { name = "livingproof", marker = "python_full_version >= '3.12'", specifier = "==2.2.8" },
     { name = "livingproof-evaluator-scenario", marker = "python_full_version >= '3.12'", git = "https://github.com/Living-Proof-Labs/livingproof-evaluator-scenario?rev=v1.3.8" },
     { name = "pytest", marker = "python_full_version >= '3.12'", specifier = "==8.4.2" },
     { name = "ruff", marker = "python_full_version >= '3.12'", specifier = "==0.14.2" },
