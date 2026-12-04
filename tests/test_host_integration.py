@@ -27,8 +27,8 @@ def _has_wheels_or_network() -> bool:
     )
 
 
-def _assert_review_prepare_warms_exact_common_from_the_lock(tmp_path):
-    """Execute the warmer command wiring without downloading or running a recording."""
+def _assert_review_prepare_uses_running_python_and_locked_common(tmp_path):
+    """Exercise the warmer without downloads, independent of the image Python path."""
     path = tmp_path / "bin"
     path.mkdir()
     python = (
@@ -41,6 +41,7 @@ def _assert_review_prepare_warms_exact_common_from_the_lock(tmp_path):
     )
     uv = (
         "#!/bin/sh\n"
+        'if [ "$1" = "venv" ]; then printf "%s\\n" "$@" > "$VENV_ARGUMENTS"; fi\n'
         'if [ "$1 $2" = "pip install" ]; then printf "%s\\n" "$@" > "$WARM_ARGUMENTS"; fi\n'
     )
     for name, script in {"python": python, "task": "#!/bin/sh\nexit 0\n", "uv": uv}.items():
@@ -48,6 +49,7 @@ def _assert_review_prepare_warms_exact_common_from_the_lock(tmp_path):
         executable.write_text(script)
         executable.chmod(0o755)
     arguments = tmp_path / "warm-arguments"
+    venv_arguments = tmp_path / "venv-arguments"
     subprocess.run(
         ["bash", ROOT / "tools/review/prepare.sh"],
         cwd=ROOT,
@@ -55,9 +57,17 @@ def _assert_review_prepare_warms_exact_common_from_the_lock(tmp_path):
             **os.environ,
             "PATH": f"{path}{os.pathsep}{os.environ['PATH']}",
             "WARM_ARGUMENTS": str(arguments),
+            "VENV_ARGUMENTS": str(venv_arguments),
         },
         check=True,
     )
+    assert venv_arguments.read_text().splitlines() == [
+        "venv",
+        "--python",
+        sys.executable,
+        "--no-python-downloads",
+        "/tmp/health-install",
+    ]
     install = arguments.read_text().splitlines()
     assert install[:5] == [
         "pip",
@@ -75,7 +85,7 @@ def _assert_review_prepare_warms_exact_common_from_the_lock(tmp_path):
     reason="requires LIVINGPROOF_NETWORK=1 or LIVINGPROOF_WHEEL_DIR",
 )
 def test_installed_wheel_discovered_and_run_by_host_cli(tmp_path):
-    _assert_review_prepare_warms_exact_common_from_the_lock(tmp_path)
+    _assert_review_prepare_uses_running_python_and_locked_common(tmp_path)
     uv = shutil.which("uv")
     assert uv, "uv is required for isolated wheel installation verification"
 
