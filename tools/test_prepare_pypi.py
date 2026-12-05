@@ -155,7 +155,7 @@ class PreparePypiTests(unittest.TestCase):
         (preset,) = json.loads((root / "renovate.json").read_text())["extends"]
         source, _, tag = preset.partition("#")
         self.assertEqual(
-            source, "github>Living-Proof-Labs/collaboration-guidelines:renovate-preset"
+            source, "github>Living-Proof-Labs/collaboration-guidelines:renovate-batching/consumers"
         )
         self.assertIsNotNone(STABLE.fullmatch(tag))
         dispatch_action = (
