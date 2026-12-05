@@ -144,7 +144,9 @@ class PreparePypiTests(unittest.TestCase):
         workflows = root / ".github/workflows"
         receiver = (workflows / "publish-pypi.yml").read_text()
         relay = (workflows / "dispatch-pypi.yml").read_text()
-        preparation, publisher = receiver.split("\n  publish:\n")
+        staging, validation = receiver.split("\n  verify-archives:\n")
+        validation, publisher = validation.split("\n  publish:\n")
+        archive_check = (root / "tools/check_pypi_archives.sh").read_text()
         identify, dispatch = relay.split("\n  dispatch:\n")
 
         self.assertIn("workflow_run:", identify)
@@ -164,24 +166,40 @@ class PreparePypiTests(unittest.TestCase):
         )
         self.assertRegex(dispatch, rf"(?m)^{re.escape(dispatch_action)}[ \t]*$")
 
-        self.assertIn("workflow_dispatch:", preparation)
-        self.assertIn("python3 -m tools.pypi_handoff authenticate", preparation)
-        self.assertIn("--index-url https://pypi.org/simple", preparation)
+        self.assertIn("workflow_dispatch:", staging)
+        self.assertIn("python3 -m tools.pypi_handoff authenticate", staging)
+        self.assertIn("--index-url https://pypi.org/simple", archive_check)
+        self.assertIn("uv --no-config venv", archive_check)
+        self.assertIn("uv --no-config pip check", archive_check)
+        self.assertIn("is_relative_to(Path(sys.prefix).resolve())", archive_check)
+        self.assertIn('saved["identity"]["commit"] == commit', archive_check)
+        self.assertIn('"$environment/bin/livingproof-health" --help', archive_check)
+        self.assertIn("needs: prepare", validation)
+        for architecture in ("amd64", "arm64"):
+            self.assertIn(f"architecture: {architecture}", validation)
+        self.assertIn("artifact-ids: ${{ needs.prepare.outputs.artifact-id }}", validation)
+        self.assertIn("checksums: ${{ needs.prepare.outputs.checksums }}", validation)
+        self.assertIn("Dockerfile", validation)
+        self.assertIn("docker run --rm", validation)
+        self.assertIn("/archives:ro", validation)
+        self.assertIn('bash /health-check.sh /archives "${TAG#v}" "$SOURCE_COMMIT"', validation)
         metadata = (
             r"(?m)^      - uses: Living-Proof-Labs/collaboration-guidelines/"
             r"\.github/actions/check-pypi-metadata@[0-9a-f]{40} # v[0-9]+\.[0-9]+\.[0-9]+$"
         )
-        (metadata_step,) = re.findall(metadata, preparation)
-        self.assertLess(preparation.index("id: stage"), preparation.index(metadata_step))
+        (metadata_step,) = re.findall(metadata, validation)
+        self.assertLess(validation.index("/verify-pypi@"), validation.index(metadata_step))
         self.assertLess(
-            preparation.index("uses: astral-sh/setup-uv@"), preparation.index(metadata_step)
+            validation.index("uses: astral-sh/setup-uv@"), validation.index(metadata_step)
         )
-        self.assertLess(preparation.index(metadata_step), preparation.index("uv --no-config venv"))
-        self.assertNotIn("twine check", preparation)
+        self.assertLess(validation.index(metadata_step), validation.index("docker run --rm"))
+        self.assertNotIn("twine check", staging + validation)
         self.assertNotIn("check-pypi-metadata", publisher)
-        self.assertIn("retention-days: 30", preparation)
-        self.assertNotIn("id-token:", preparation)
-        for job in (preparation, publisher):
+        self.assertIn("retention-days: 30", staging)
+        self.assertNotIn("id-token:", staging + validation)
+        self.assertNotIn("GH_TOKEN:", validation)
+        self.assertIn("needs: [prepare, verify-archives]", publisher)
+        for job in (staging, publisher):
             self.assertIn("github.ref == 'refs/heads/main' && github.ref_protected", job)
             self.assertIn("github.actor == 'github-actions[bot]'", job)
         self.assertIn("id-token: write", publisher)
