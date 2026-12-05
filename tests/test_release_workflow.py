@@ -35,7 +35,7 @@ def _guidelines_tag() -> str:
     renovate = json.loads(RENOVATE.read_text(encoding="utf-8"))
     (preset,) = renovate["extends"]
     source, separator, tag = preset.partition("#")
-    assert source == "github>Living-Proof-Labs/collaboration-guidelines:renovate-preset"
+    assert source == "github>Living-Proof-Labs/collaboration-guidelines:renovate-batching/consumers"
     assert separator and tag.startswith("v") and SEMVER.fullmatch(tag[1:])
     return tag
 
