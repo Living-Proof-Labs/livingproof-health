@@ -100,14 +100,14 @@ jobs:
           path: pypi-dist/
           merge-multiple: true
       - name: Recheck the authenticated bytes before execution
-        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/verify-pypi@5d00d74f12bffb2d29b53f7ed32a863b83113afa # v9.19.1
+        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/verify-pypi@f5b701c5d4dcad7c51f48bc8b4e5544e04a5b7d0 # v9.21.0
         with:
           checksums: ${{ needs.prepare.outputs.checksums }}
       # The GitHub metadata action uses the runner's uv but does not install Health.
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
         with:
           version: '0.13.10'
-      - uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/check-pypi-metadata@5d00d74f12bffb2d29b53f7ed32a863b83113afa # v9.19.1
+      - uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/check-pypi-metadata@f5b701c5d4dcad7c51f48bc8b4e5544e04a5b7d0 # v9.21.0
       - name: Validate wheel and source archive in the published development image
         shell: bash
         env:
@@ -147,7 +147,7 @@ jobs:
           path: pypi-dist/
           merge-multiple: true
       - name: Recheck transferred bytes before publication
-        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/verify-pypi@5d00d74f12bffb2d29b53f7ed32a863b83113afa # v9.19.1
+        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/verify-pypi@f5b701c5d4dcad7c51f48bc8b4e5544e04a5b7d0 # v9.21.0
         with:
           checksums: ${{ needs.prepare.outputs.checksums }}
       - name: Publish the tested bytes through Trusted Publishing
