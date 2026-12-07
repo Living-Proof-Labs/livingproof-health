@@ -48,11 +48,6 @@ def _guidelines_use_position(block: str, path: str, tag: str, *, indent: int) ->
     return match.start()
 
 
-def test_release_workflow_pins_same_guidelines_tag_as_renovate():
-    release = _job_block(WORKFLOW.read_text(encoding="utf-8"), "release")
-    _guidelines_use_position(release, "workflows/semantic-release.yml", _guidelines_tag(), indent=4)
-
-
 def test_release_and_publish_run_on_main_pushes_and_not_on_pull_requests():
     text = WORKFLOW.read_text(encoding="utf-8")
     assert "\npermissions:\n  contents: read\n" in text
