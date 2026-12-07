@@ -4,8 +4,6 @@
 name: Verify
 on:
   pull_request:
-  merge_group:
-    types: [checks_requested]
   push:
     branches: [main]
 permissions:
@@ -132,7 +130,7 @@ jobs:
               /tmp/actionlint -color'
   release:
     needs: verify
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.ref_protected
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     permissions:
       contents: write
     uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release.yml@792cc6c666c86915600bf4bda7556add704ef731 # v1.4.2

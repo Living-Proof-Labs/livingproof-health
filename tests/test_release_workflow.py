@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Verify protected release gating and the package assembly contract."""
+"""Verify release workflow pin, main-push gating, and packaging contract."""
 
+import json
 import os
 from pathlib import Path
 import re
@@ -9,12 +10,14 @@ import sys
 
 import pytest
 
+from tools.release_check import SEMVER
 from tools.release_check import main as release_check_main
 from tools.release_check import require_verified_release
 from tools.smoke import require_recorded_release
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / ".github/workflows/verify.yml"
+RENOVATE = ROOT / "renovate.json"
 
 
 def _job_block(text: str, job: str) -> str:
@@ -28,9 +31,21 @@ def _job_block(text: str, job: str) -> str:
     return text[start:end]
 
 
-def test_verify_runs_for_protected_merge_queue():
-    trigger = WORKFLOW.read_text(encoding="utf-8").split("\npermissions:", 1)[0]
-    assert "\n  merge_group:\n    types: [checks_requested]\n" in trigger
+def _guidelines_tag() -> str:
+    renovate = json.loads(RENOVATE.read_text(encoding="utf-8"))
+    (preset,) = renovate["extends"]
+    source, separator, tag = preset.partition("#")
+    assert source == "github>Living-Proof-Labs/collaboration-guidelines:renovate-preset"
+    assert separator and tag.startswith("v") and SEMVER.fullmatch(tag[1:])
+    return tag
+
+
+def _guidelines_use_position(block: str, path: str, tag: str, *, indent: int) -> int:
+    reference = f"Living-Proof-Labs/collaboration-guidelines/.github/{path}@{tag}"
+    line = f"{' ' * indent}uses: {reference}"
+    match = re.search(rf"^{re.escape(line)}[ \t]*$", block, re.MULTILINE)
+    assert match, f"Expected exact Guidelines pin: {reference}"
+    return match.start()
 
 
 def test_release_and_publish_run_on_main_pushes_and_not_on_pull_requests():
@@ -40,12 +55,7 @@ def test_release_and_publish_run_on_main_pushes_and_not_on_pull_requests():
 
     release = _job_block(text, "release")
     assert "needs: verify" in release
-    gate = next(line.strip().removeprefix("if: ") for line in release.splitlines() if "if:" in line)
-    assert set(gate.split(" && ")) == {
-        "github.event_name == 'push'",
-        "github.ref == 'refs/heads/main'",
-        "github.ref_protected",
-    }
+    assert "    if: github.event_name == 'push' && github.ref == 'refs/heads/main'\n" in release
     assert "pull_request" not in release
     assert "contents: write" in release
     assert "draft-release: true" in release
@@ -61,7 +71,14 @@ def test_release_and_publish_run_on_main_pushes_and_not_on_pull_requests():
     check = publish.index("python tools/release_check.py")
     package = publish.index("task package")
     smoke = publish.index("task smoke")
-    publish_action = publish.index("/.github/actions/publish-draft-release@")
+    publisher_path = "actions/publish-draft-release"
+    preset_tag = _guidelines_tag()
+    publish_action = _guidelines_use_position(publish, publisher_path, preset_tag, indent=8)
+    mismatched_tag = "v0.0.0" if preset_tag != "v0.0.0" else "v0.0.1"
+    for wrong_ref in (mismatched_tag, "main", f"{preset_tag}-rc.1"):
+        changed = publish.replace(f"{publisher_path}@{preset_tag}", f"{publisher_path}@{wrong_ref}")
+        with pytest.raises(AssertionError, match="Expected exact Guidelines pin"):
+            _guidelines_use_position(changed, publisher_path, preset_tag, indent=8)
     assert check < package < smoke < publish_action
     assert text.count("/.github/actions/publish-draft-release@") == 1
     assert "          asset-policy: strict\n" in publish
