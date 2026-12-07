@@ -67,7 +67,7 @@ jobs:
             --input "$RUNNER_TEMP/health-release" --output pypi-dist
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
         with:
-          version: '0.13.10'
+          version: '0.13.13'
       - uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/check-pypi-metadata@d8192d8af6d671de422b9ea2ae0105ab43bf877f # v9.21.3
       - name: Validate clean PyPI-index installs
         run: |
