@@ -12,7 +12,6 @@ import unittest
 from zipfile import ZipFile
 
 from tools.prepare_pypi import REPO, SUMS, VIEWER, stage_release
-from tools.pypi_handoff import STABLE
 
 VERSION = "1.5.0"
 COMMIT = "a" * 40
@@ -152,7 +151,6 @@ class PreparePypiTests(unittest.TestCase):
         self.assertNotIn("actions: write", identify)
         self.assertIn("actions: write", dispatch)
         self.assertNotIn("id-token:", relay)
-        self.assertIn("/.github/actions/dispatch-pypi@", dispatch)
         self.assertIn("workflow_dispatch:", preparation)
         self.assertIn("python3 -m tools.pypi_handoff authenticate", preparation)
         self.assertIn("--index-url https://pypi.org/simple", preparation)

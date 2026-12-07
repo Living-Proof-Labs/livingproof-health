@@ -68,7 +68,7 @@ jobs:
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
         with:
           version: '0.13.13'
-      - uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/check-pypi-metadata@83fb4b1bdec74c7dd1eeaa8bfb14a0afc12593ca # v9.22.1
+      - uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/check-pypi-metadata@ab3dcbdc1a53183621628af0f1341847e798c158 # v9.22.2
       - name: Validate clean PyPI-index installs
         run: |
           for extension in whl tar.gz; do
@@ -114,7 +114,7 @@ jobs:
           path: pypi-dist/
           merge-multiple: true
       - name: Recheck transferred bytes before publication
-        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/verify-pypi@83fb4b1bdec74c7dd1eeaa8bfb14a0afc12593ca # v9.22.1
+        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/verify-pypi@ab3dcbdc1a53183621628af0f1341847e798c158 # v9.22.2
         with:
           checksums: ${{ needs.prepare.outputs.checksums }}
       - name: Publish the tested bytes through Trusted Publishing
