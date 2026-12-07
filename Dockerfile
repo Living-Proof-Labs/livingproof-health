@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-FROM ghcr.io/astral-sh/uv:0.13.9 AS uv-tools
+FROM ghcr.io/astral-sh/uv:0.13.13 AS uv-tools
 FROM node:22.23.5-bookworm-slim AS javascript-tools
 
 # Share Python, Task and system tools with the released Living Proof development image.
