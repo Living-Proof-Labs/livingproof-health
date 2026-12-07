@@ -159,8 +159,8 @@ class PreparePypiTests(unittest.TestCase):
         )
         self.assertIsNotNone(STABLE.fullmatch(tag))
         dispatch_action = (
-            "      - uses: Living-Proof-Labs/collaboration-guidelines/"
-            f".github/actions/dispatch-pypi@{tag}"
+            "      - uses: Living-Proof-Labs/pypi-action/"
+            ".github/actions/dispatch-pypi@2e11004b7e79467652280d9f513fed8a787d906a # v1.0.0"
         )
         self.assertRegex(dispatch, rf"(?m)^{re.escape(dispatch_action)}[ \t]*$")
 
@@ -168,7 +168,7 @@ class PreparePypiTests(unittest.TestCase):
         self.assertIn("python3 -m tools.pypi_handoff authenticate", preparation)
         self.assertIn("--index-url https://pypi.org/simple", preparation)
         metadata = (
-            r"(?m)^      - uses: Living-Proof-Labs/collaboration-guidelines/"
+            r"(?m)^      - uses: Living-Proof-Labs/pypi-action/"
             r"\.github/actions/check-pypi-metadata@[0-9a-f]{40} # v[0-9]+\.[0-9]+\.[0-9]+$"
         )
         (metadata_step,) = re.findall(metadata, preparation)
@@ -193,7 +193,7 @@ class PreparePypiTests(unittest.TestCase):
         self.assertNotIn("run:", publisher)
 
         verify = (
-            "        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/verify-pypi@"
+            "        uses: Living-Proof-Labs/pypi-action/.github/actions/verify-pypi@"
         )
         upload = (
             "        uses: pypa/gh-action-pypi-publish@"
