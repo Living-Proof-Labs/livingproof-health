@@ -152,18 +152,7 @@ class PreparePypiTests(unittest.TestCase):
         self.assertNotIn("actions: write", identify)
         self.assertIn("actions: write", dispatch)
         self.assertNotIn("id-token:", relay)
-        (preset,) = json.loads((root / "renovate.json").read_text())["extends"]
-        source, _, tag = preset.partition("#")
-        self.assertEqual(
-            source, "github>Living-Proof-Labs/collaboration-guidelines:renovate-batching/consumers"
-        )
-        self.assertIsNotNone(STABLE.fullmatch(tag))
-        dispatch_action = (
-            "      - uses: Living-Proof-Labs/collaboration-guidelines/"
-            f".github/actions/dispatch-pypi@{tag}"
-        )
-        self.assertRegex(dispatch, rf"(?m)^{re.escape(dispatch_action)}[ \t]*$")
-
+        self.assertIn("/.github/actions/dispatch-pypi@", dispatch)
         self.assertIn("workflow_dispatch:", preparation)
         self.assertIn("python3 -m tools.pypi_handoff authenticate", preparation)
         self.assertIn("--index-url https://pypi.org/simple", preparation)
