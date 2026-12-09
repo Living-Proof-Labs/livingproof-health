@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: Apache-2.0
+site_name: Living Proof Health
+site_url: https://docs.livingprooflabs.com/livingproof-health/
+docs_dir: source
+site_dir: html
+use_directory_urls: false
+strict: true
+theme:
+  name: zensical
+  font: false
+  palette:
+    - media: '(prefers-color-scheme)'
+      toggle:
+        icon: lucide/sun-moon
+        name: Switch to light mode
+    - media: '(prefers-color-scheme: light)'
+      primary: custom
+      accent: custom
+      scheme: default
+      toggle: {icon: lucide/moon, name: Switch to dark mode}
+    - media: '(prefers-color-scheme: dark)'
+      primary: custom
+      accent: custom
+      scheme: slate
+      toggle: {icon: lucide/sun, name: Switch to light mode}
+markdown_extensions:
+  - tables
+  - toc: {permalink: true}
+  - pymdownx.superfences
+extra_css:
+  - assets/brand.css
+nav:
+  - Documentation home: https://docs.livingprooflabs.com/
+  - Start here: index.md
+  - Guides:
+      - Repository overview: overview.md
+      - Bounded replay: docs/bounded-replay.md
+      - Diagnostic sidecar: docs/diagnostic-sidecar.md
+      - Health snapshots: docs/health-snapshots.md
+      - Original recording: docs/original-recording.md
+      - Parity evidence: docs/parity-evidence.md
+      - Time-limit evidence: docs/time-limit-evidence.md
+      - PyPI publication: docs/pypi-publication.md
+  - Reference:
+      - Tasks: tasks.md
+  - Contribute: docs/contribute.md
+  - Version and source: version.md
+  - License: LICENSE.md
