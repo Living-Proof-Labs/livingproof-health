@@ -133,7 +133,7 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     permissions:
       contents: write
-    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release.yml@792cc6c666c86915600bf4bda7556add704ef731 # v1.4.2
+    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release.yml@a321e44e4a04d56d5b8880e89df9474592bee4d7 # v1.4.7
     with:
       draft-release: true
   publish:
@@ -174,7 +174,7 @@ jobs:
           path: dist/
           retention-days: 30
       - name: Attach assets, publish draft release, and verify public downloads
-        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@v9.22.2
+        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@v10.0.3
         with:
           tag: ${{ needs.release.outputs.git-tag }}
           asset-policy: strict
