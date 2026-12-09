@@ -155,7 +155,7 @@ class PreparePypiTests(unittest.TestCase):
         self.assertIn("python3 -m tools.pypi_handoff authenticate", preparation)
         self.assertIn("--index-url https://pypi.org/simple", preparation)
         metadata = (
-            r"(?m)^      - uses: Living-Proof-Labs/collaboration-guidelines/"
+            r"(?m)^      - uses: Living-Proof-Labs/pypi-action/"
             r"\.github/actions/check-pypi-metadata@[0-9a-f]{40} # v[0-9]+\.[0-9]+\.[0-9]+$"
         )
         (metadata_step,) = re.findall(metadata, preparation)
@@ -179,9 +179,7 @@ class PreparePypiTests(unittest.TestCase):
         self.assertNotIn("actions/checkout", publisher)
         self.assertNotIn("run:", publisher)
 
-        verify = (
-            "        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/verify-pypi@"
-        )
+        verify = "        uses: Living-Proof-Labs/pypi-action/.github/actions/verify-pypi@"
         upload = (
             "        uses: pypa/gh-action-pypi-publish@"
             "7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3"
