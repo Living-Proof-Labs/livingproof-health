@@ -1,5 +1,5 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "description": "Inherits the shared consumer policy for routine internal batches and external dependency updates.",
-  "extends": ["github>Living-Proof-Labs/collaboration-guidelines:renovate-batching/consumers#v10.0.3"]
+  "extends": ["github>Living-Proof-Labs/collaboration-guidelines:renovate-batching/consumers#v10.0.10"]
 }
