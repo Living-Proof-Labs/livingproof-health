@@ -56,6 +56,16 @@ jobs:
             --user "$(id -u):$(id -g)" -e REVIEW_HEAD \
             -v "$PWD:/workspace/health" -v "$RUNNER_TEMP/health-deps:/tmp" health-test \
             timeout --kill-after=5 300 bash tools/review/verify.sh
+      - name: Smoke-test the documented offline replay image
+        run: |
+          docker build --target replay-example -t health-replay-example .
+          output="$(mktemp -d "$RUNNER_TEMP/health-replay.XXXXXX")"
+          docker run --rm --network none --memory=512m --memory-swap=512m --cpus=2 --pids-limit=128 \
+            --user "$(id -u):$(id -g)" \
+            -v "$output:/output" health-replay-example
+          grep -F '| Installed Health host plugin | PASS |' "$output/demo/comparison.md"
+          grep -F '| Actual scenario evaluator, replay-derived summary | PASS |' "$output/demo/comparison.md"
+          grep -F '| Actual scenario evaluator, original saved summary | PASS |' "$output/demo/comparison.md"
       - name: Retain reconstructed review probes
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
