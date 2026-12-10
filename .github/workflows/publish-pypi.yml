@@ -32,8 +32,8 @@ jobs:
       artifact-id: ${{ steps.retain.outputs.artifact-id }}
       checksums: ${{ steps.stage.outputs.checksums }}
     steps:
-      # Only the GitHub API handoff and byte authentication run on hosted Ubuntu.
-      # Archive installation and execution run in the shared development image.
+      # GitHub handoff and static package metadata use the hosted fallback in #4.
+      # The archive installs execute separately in the pinned development image.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
@@ -66,6 +66,10 @@ jobs:
         run: |
           python -m tools.prepare_pypi --release "$RUNNER_TEMP/health-release.json" \
             --input "$RUNNER_TEMP/health-release" --output pypi-dist
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          version: '0.13.13'
+      - uses: Living-Proof-Labs/pypi-action/.github/actions/check-pypi-metadata@308f1e5f4990069a4646dcc663a07b7f84f59241 # v1.3.0
       - name: Retain the authenticated Python distributions
         id: retain
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -100,31 +104,15 @@ jobs:
           path: pypi-dist/
           merge-multiple: true
       - name: Recheck the authenticated bytes before execution
-        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/verify-pypi@f5b701c5d4dcad7c51f48bc8b4e5544e04a5b7d0 # v9.21.0
+        uses: Living-Proof-Labs/pypi-action/.github/actions/verify-pypi@308f1e5f4990069a4646dcc663a07b7f84f59241 # v1.3.0
         with:
           checksums: ${{ needs.prepare.outputs.checksums }}
-      # The GitHub metadata action uses the runner's uv but does not install Health.
-      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
-        with:
-          version: '0.13.10'
-      - uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/check-pypi-metadata@f5b701c5d4dcad7c51f48bc8b4e5544e04a5b7d0 # v9.21.0
       - name: Validate wheel and source archive in the published development image
         shell: bash
         env:
           TAG: ${{ inputs.release_tag }}
           SOURCE_COMMIT: ${{ inputs.source_sha }}
-        run: |
-          set -euo pipefail
-          image=$(sed -nE 's|^FROM (ghcr\.io/living-proof-labs/livingproof:[0-9]+\.[0-9]+\.[0-9]+-development@sha256:[a-f0-9]{64}) AS development$|\1|p' Dockerfile)
-          if [[ ! "$image" =~ ^ghcr\.io/living-proof-labs/livingproof:[0-9]+\.[0-9]+\.[0-9]+-development@sha256:[a-f0-9]{64}$ ]]; then
-            echo 'Expected one digest-pinned Living Proof development image in Dockerfile.' >&2
-            exit 1
-          fi
-          docker run --rm --user "$(id -u):$(id -g)" \
-            -e HOME=/tmp -e UV_CACHE_DIR=/tmp/health-archive-cache -e UV_PYTHON_DOWNLOADS=never \
-            -v "$PWD/tools/check_pypi_archives.sh:/health-check.sh:ro" \
-            -v "$PWD/pypi-dist:/archives:ro" \
-            "$image" bash /health-check.sh /archives "${TAG#v}" "$SOURCE_COMMIT"
+        run: bash tools/run_pypi_archive_check.sh pypi-dist "${TAG#v}" "$SOURCE_COMMIT"
 
   publish:
     needs: [prepare, verify-archives]
@@ -147,7 +135,7 @@ jobs:
           path: pypi-dist/
           merge-multiple: true
       - name: Recheck transferred bytes before publication
-        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/verify-pypi@f5b701c5d4dcad7c51f48bc8b4e5544e04a5b7d0 # v9.21.0
+        uses: Living-Proof-Labs/pypi-action/.github/actions/verify-pypi@308f1e5f4990069a4646dcc663a07b7f84f59241 # v1.3.0
         with:
           checksums: ${{ needs.prepare.outputs.checksums }}
       - name: Publish the tested bytes through Trusted Publishing

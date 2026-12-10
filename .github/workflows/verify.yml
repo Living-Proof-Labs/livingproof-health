@@ -48,6 +48,26 @@ jobs:
             --user "$(id -u):$(id -g)" \
             -v "$PWD:/workspace/health" -v "$RUNNER_TEMP/health-deps:/tmp" health-test \
             timeout --kill-after=5 300 bash tools/review/prepare.sh
+      - name: Smoke-test candidate Python archives in the published development image
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          if git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null &&
+             git diff --quiet "$BASE_SHA" HEAD -- .github/workflows/verify.yml \
+               .github/workflows/publish-pypi.yml Dockerfile Taskfile.yml pyproject.toml \
+               hatch_build.py uv.lock src tools/package.py ':(glob)tools/*pypi*'; then
+            echo 'No change to Python packaging or archive verification.'
+            exit 0
+          fi
+          # This is a local-only archive build, not a tag, release, or publish.
+          revision=$(git rev-parse HEAD)
+          time docker run --rm --network=none --memory=512m --memory-swap=512m --cpus=2 --pids-limit=128 \
+            --user "$(id -u):$(id -g)" -e VERSION=0.0.0 \
+            -v "$PWD:/workspace/health" -v "$RUNNER_TEMP/health-deps:/tmp" health-test \
+            timeout --kill-after=5 120 task package
+          (cd dist && sha256sum --strict -c SHA256SUMS)
+          time bash tools/run_pypi_archive_check.sh dist 0.0.0 "$revision"
       - name: Verify offline inside constrained Docker
         env:
           REVIEW_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -56,6 +76,16 @@ jobs:
             --user "$(id -u):$(id -g)" -e REVIEW_HEAD \
             -v "$PWD:/workspace/health" -v "$RUNNER_TEMP/health-deps:/tmp" health-test \
             timeout --kill-after=5 300 bash tools/review/verify.sh
+      - name: Smoke-test the documented offline replay image
+        run: |
+          docker build --target replay-example -t health-replay-example .
+          output="$(mktemp -d "$RUNNER_TEMP/health-replay.XXXXXX")"
+          docker run --rm --network none --memory=512m --memory-swap=512m --cpus=2 --pids-limit=128 \
+            --user "$(id -u):$(id -g)" \
+            -v "$output:/output" health-replay-example
+          grep -F '| Installed Health host plugin | PASS |' "$output/demo/comparison.md"
+          grep -F '| Actual scenario evaluator, replay-derived summary | PASS |' "$output/demo/comparison.md"
+          grep -F '| Actual scenario evaluator, original saved summary | PASS |' "$output/demo/comparison.md"
       - name: Retain reconstructed review probes
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -133,7 +163,7 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     permissions:
       contents: write
-    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release.yml@v9.21.0
+    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release.yml@d344c3ab5fd51db5529dde3e2f69bbc07a660320 # v1.5.0
     with:
       draft-release: true
   publish:
@@ -174,7 +204,7 @@ jobs:
           path: dist/
           retention-days: 30
       - name: Attach assets, publish draft release, and verify public downloads
-        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@v9.21.0
+        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@v10.0.10
         with:
           tag: ${{ needs.release.outputs.git-tag }}
           asset-policy: strict
@@ -183,3 +213,54 @@ jobs:
             dist/*.tar.gz
             dist/livingproof-health-viewer.html
             dist/SHA256SUMS
+  build-manual:
+    needs: [release, publish]
+    if: >-
+      !cancelled() &&
+      github.ref == 'refs/heads/main' &&
+      needs.publish.result == 'success' &&
+      needs.release.outputs.version != '' &&
+      needs.release.outputs.git-tag == format('v{0}', needs.release.outputs.version) &&
+      needs.release.outputs.commit == github.sha
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      artifact-id: ${{ steps.build.outputs.artifact-id }}
+      artifact-name: ${{ steps.build.outputs.artifact-name }}
+      tar-sha256: ${{ steps.build.outputs.tar-sha256 }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ needs.release.outputs.git-tag }}
+          fetch-depth: 0
+          persist-credentials: false
+      - id: build
+        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/build-manual@64040a8e86a338823f626e54cee58e459a773a42 # v1.2.2
+        with:
+          mode: release
+          version: ${{ needs.release.outputs.version }}
+          release-tag: ${{ needs.release.outputs.git-tag }}
+          source-commit: ${{ needs.release.outputs.commit }}
+  deploy-docs:
+    needs: [release, build-manual]
+    if: >-
+      !cancelled() &&
+      needs.build-manual.result == 'success' &&
+      needs.build-manual.outputs.artifact-name != ''
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: health-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
+        with:
+          artifact_name: ${{ needs.build-manual.outputs.artifact-name }}
