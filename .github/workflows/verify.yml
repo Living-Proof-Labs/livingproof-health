@@ -48,6 +48,26 @@ jobs:
             --user "$(id -u):$(id -g)" \
             -v "$PWD:/workspace/health" -v "$RUNNER_TEMP/health-deps:/tmp" health-test \
             timeout --kill-after=5 300 bash tools/review/prepare.sh
+      - name: Smoke-test candidate Python archives in the published development image
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          if git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null &&
+             git diff --quiet "$BASE_SHA" HEAD -- .github/workflows/verify.yml \
+               .github/workflows/publish-pypi.yml Dockerfile Taskfile.yml pyproject.toml \
+               hatch_build.py uv.lock src tools/package.py ':(glob)tools/*pypi*'; then
+            echo 'No change to Python packaging or archive verification.'
+            exit 0
+          fi
+          # This is a local-only archive build, not a tag, release, or publish.
+          revision=$(git rev-parse HEAD)
+          time docker run --rm --network=none --memory=512m --memory-swap=512m --cpus=2 --pids-limit=128 \
+            --user "$(id -u):$(id -g)" -e VERSION=0.0.0 \
+            -v "$PWD:/workspace/health" -v "$RUNNER_TEMP/health-deps:/tmp" health-test \
+            timeout --kill-after=5 120 task package
+          (cd dist && sha256sum --strict -c SHA256SUMS)
+          time bash tools/run_pypi_archive_check.sh dist 0.0.0 "$revision"
       - name: Verify offline inside constrained Docker
         env:
           REVIEW_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}

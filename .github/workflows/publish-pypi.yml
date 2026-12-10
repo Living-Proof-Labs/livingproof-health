@@ -32,7 +32,8 @@ jobs:
       artifact-id: ${{ steps.retain.outputs.artifact-id }}
       checksums: ${{ steps.stage.outputs.checksums }}
     steps:
-      # This read-only workflow uses the hosted Ubuntu fallback under #4.
+      # GitHub handoff and static package metadata use the hosted fallback in #4.
+      # The archive installs execute separately in the pinned development image.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
@@ -69,22 +70,7 @@ jobs:
         with:
           version: '0.13.13'
       - uses: Living-Proof-Labs/pypi-action/.github/actions/check-pypi-metadata@308f1e5f4990069a4646dcc663a07b7f84f59241 # v1.3.0
-      - name: Validate clean PyPI-index installs
-        run: |
-          for extension in whl tar.gz; do
-            environment="$RUNNER_TEMP/health-${extension}"
-            uv --no-config venv --python 3.12 --no-python-downloads "$environment"
-            uv --no-config --no-cache pip install --python "$environment/bin/python" \
-              --index-url https://pypi.org/simple "pypi-dist/"*."$extension"
-            uv --no-config pip check --python "$environment/bin/python"
-            (
-              cd "$RUNNER_TEMP"
-              "$environment/bin/python" -c \
-                'import importlib.metadata as m, os; assert m.version("livingproof-health") == os.environ["VERSION"]'
-              "$environment/bin/livingproof-health" --help
-            )
-          done
-      - name: Retain only passing Python distributions
+      - name: Retain the authenticated Python distributions
         id: retain
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -93,8 +79,43 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  publish:
+  verify-archives:
+    name: Verify Python archives (${{ matrix.architecture }})
     needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - architecture: amd64
+            runner: ubuntu-24.04
+          - architecture: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ needs.prepare.outputs.artifact-id }}
+          path: pypi-dist/
+          merge-multiple: true
+      - name: Recheck the authenticated bytes before execution
+        uses: Living-Proof-Labs/pypi-action/.github/actions/verify-pypi@308f1e5f4990069a4646dcc663a07b7f84f59241 # v1.3.0
+        with:
+          checksums: ${{ needs.prepare.outputs.checksums }}
+      - name: Validate wheel and source archive in the published development image
+        shell: bash
+        env:
+          TAG: ${{ inputs.release_tag }}
+          SOURCE_COMMIT: ${{ inputs.source_sha }}
+        run: bash tools/run_pypi_archive_check.sh pypi-dist "${TAG#v}" "$SOURCE_COMMIT"
+
+  publish:
+    needs: [prepare, verify-archives]
     if: >-
       github.repository == 'Living-Proof-Labs/livingproof-health' &&
       github.ref == 'refs/heads/main' && github.ref_protected &&

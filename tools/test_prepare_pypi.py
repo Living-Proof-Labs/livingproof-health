@@ -4,8 +4,10 @@
 import hashlib
 import io
 import json
+import os
 import re
 from pathlib import Path
+import subprocess
 import tarfile
 from tempfile import TemporaryDirectory
 import unittest
@@ -138,12 +140,62 @@ class PreparePypiTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "without direct URLs"):
             stage_release(release, source, self.output, version=VERSION, commit=COMMIT)
 
+    def test_archive_launcher_requires_exactly_one_published_image(self):
+        root = self.scratch / "work tree"
+        tools = root / "tools"
+        tools.mkdir(parents=True)
+        archives = root / "release archives"
+        archives.mkdir()
+        launcher = tools / "run_pypi_archive_check.sh"
+        original = Path(__file__).with_name(launcher.name)
+        launcher.write_bytes(original.read_bytes())
+        marker = root / "docker-arguments"
+        docker = self.scratch / "docker"
+        docker.write_text('#!/bin/sh\nprintf "%s\\n" "$@" > "$DOCKER_ARGUMENTS"\n')
+        docker.chmod(0o755)
+
+        def run(dockerfile):
+            (root / "Dockerfile").write_text(dockerfile)
+            return subprocess.run(
+                ["bash", str(launcher), str(archives), VERSION, COMMIT],
+                env={
+                    **os.environ,
+                    "PATH": f"{self.scratch}:{os.environ['PATH']}",
+                    "DOCKER_ARGUMENTS": str(marker),
+                },
+                check=False,
+                capture_output=True,
+                text=True,
+            )
+
+        image = f"ghcr.io/living-proof-labs/livingproof:4.8.7-development@sha256:{'a' * 64}"
+        pinned = f"FROM {image} AS development\n"
+        for invalid in ("", pinned.split("@", 1)[0] + " AS development\n", pinned * 2):
+            with self.subTest(dockerfile=invalid):
+                result = run(invalid)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("Expected one digest-pinned", result.stderr)
+                self.assertFalse(marker.exists())
+
+        result = run(pinned)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        arguments = marker.read_text().splitlines()
+        self.assertIn(f"{archives}:/archives:ro", arguments)
+        self.assertIn(f"{tools}/check_pypi_archives.sh:/health-check.sh:ro", arguments)
+        self.assertEqual(
+            arguments[-6:], [image, "bash", "/health-check.sh", "/archives", VERSION, COMMIT]
+        )
+
     def test_handoff_and_publisher_are_separated(self):
         root = Path(__file__).resolve().parents[1]
         workflows = root / ".github/workflows"
         receiver = (workflows / "publish-pypi.yml").read_text()
         relay = (workflows / "dispatch-pypi.yml").read_text()
-        preparation, publisher = receiver.split("\n  publish:\n")
+        preparation, validation = receiver.split("\n  verify-archives:\n")
+        validation, publisher = validation.split("\n  publish:\n")
+        archive_check = (root / "tools/check_pypi_archives.sh").read_text()
+        launcher = (root / "tools/run_pypi_archive_check.sh").read_text()
+        verify_workflow = (workflows / "verify.yml").read_text()
         identify, dispatch = relay.split("\n  dispatch:\n")
 
         self.assertIn("workflow_run:", identify)
@@ -153,7 +205,36 @@ class PreparePypiTests(unittest.TestCase):
         self.assertNotIn("id-token:", relay)
         self.assertIn("workflow_dispatch:", preparation)
         self.assertIn("python3 -m tools.pypi_handoff authenticate", preparation)
-        self.assertIn("--index-url https://pypi.org/simple", preparation)
+        self.assertNotIn("pip install", preparation)
+        self.assertIn("needs: prepare", validation)
+        self.assertIn("architecture: amd64\n            runner: ubuntu-24.04\n", validation)
+        self.assertIn("architecture: arm64\n            runner: ubuntu-24.04-arm\n", validation)
+        self.assertIn("artifact-ids: ${{ needs.prepare.outputs.artifact-id }}", validation)
+        self.assertIn("checksums: ${{ needs.prepare.outputs.checksums }}", validation)
+        self.assertIn("Dockerfile", launcher)
+        self.assertIn("/archives:ro", launcher)
+        self.assertIn("/health-check.sh:ro", launcher)
+        self.assertNotIn("GH_TOKEN:", validation)
+        verify_candidate = verify_workflow.split(
+            "      - name: Smoke-test candidate Python archives", 1
+        )[1].split("\n      - name:", 1)[0]
+        self.assertIn("revision=$(git rev-parse HEAD)", verify_candidate)
+        self.assertIn("-e VERSION=0.0.0", verify_candidate)
+        self.assertIn("sha256sum --strict -c SHA256SUMS", verify_candidate)
+        self.assertIn(
+            'bash tools/run_pypi_archive_check.sh dist 0.0.0 "$revision"', verify_candidate
+        )
+        self.assertNotIn("token", verify_candidate)
+        receiver_invoke = (
+            'bash tools/run_pypi_archive_check.sh pypi-dist "${TAG#v}" "$SOURCE_COMMIT"'
+        )
+        self.assertIn(receiver_invoke, validation)
+        self.assertIn("--index-url https://pypi.org/simple", archive_check)
+        self.assertIn("uv --no-config venv", archive_check)
+        self.assertIn("uv --no-config pip check", archive_check)
+        self.assertIn("is_relative_to(Path(sys.prefix).resolve())", archive_check)
+        self.assertIn('saved["identity"]["commit"] == commit', archive_check)
+        self.assertIn('"$environment/bin/livingproof-health" --help', archive_check)
         metadata = (
             r"(?m)^      - uses: Living-Proof-Labs/pypi-action/"
             r"\.github/actions/check-pypi-metadata@[0-9a-f]{40} # v[0-9]+\.[0-9]+\.[0-9]+$"
@@ -163,11 +244,14 @@ class PreparePypiTests(unittest.TestCase):
         self.assertLess(
             preparation.index("uses: astral-sh/setup-uv@"), preparation.index(metadata_step)
         )
-        self.assertLess(preparation.index(metadata_step), preparation.index("uv --no-config venv"))
+        self.assertLess(preparation.index(metadata_step), preparation.index("id: retain"))
+        self.assertLess(validation.index("/verify-pypi@"), validation.index(receiver_invoke))
+        self.assertIn("needs: [prepare, verify-archives]", publisher)
+        self.assertNotIn("continue-on-error:", validation)
         self.assertNotIn("twine check", preparation)
         self.assertNotIn("check-pypi-metadata", publisher)
         self.assertIn("retention-days: 30", preparation)
-        self.assertNotIn("id-token:", preparation)
+        self.assertNotIn("id-token:", preparation + validation)
         for job in (preparation, publisher):
             self.assertIn("github.ref == 'refs/heads/main' && github.ref_protected", job)
             self.assertIn("github.actor == 'github-actions[bot]'", job)
@@ -184,7 +268,8 @@ class PreparePypiTests(unittest.TestCase):
             "        uses: pypa/gh-action-pypi-publish@"
             "7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3"
         )
-        self.assertRegex(publisher, rf"(?m)^{verify}[0-9a-f]{{40}}(?: #[^\n]*)?$")
+        (validation_guard,) = re.findall(rf"(?m)^{verify}[0-9a-f]{{40}}(?: #[^\n]*)?$", validation)
+        self.assertIn(validation_guard, publisher)
         self.assertEqual(publisher.count(upload), 1)
         download_step, guard_step, upload_step = publisher.split("\n      - ")[1:]
         self.assertIn("uses: actions/download-artifact@", download_step)
