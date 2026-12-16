@@ -2,13 +2,12 @@
 """Verify release workflow pin, main-push gating, and packaging contract."""
 
 import os
-from pathlib import Path
 import re
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
-
 from tools.release_check import main as release_check_main
 from tools.release_check import require_verified_release
 from tools.smoke import require_recorded_release
@@ -69,6 +68,21 @@ def test_release_and_publish_run_on_main_pushes_and_not_on_pull_requests():
     smoke_source = (ROOT / "tools/smoke.py").read_text(encoding="utf-8")
     assert "SOURCE_COMMIT" in smoke_source
     assert "require_recorded_release" in smoke_source
+
+    deploy = _job_block(text, "deploy-docs")
+    input_dir = re.search(r"^          main-dir: (.+)$", deploy, re.MULTILINE)
+    output_dir = re.search(r"^          output-dir: (.+)$", deploy, re.MULTILINE)
+    assert input_dir and output_dir, "publisher needs explicit input and output directories"
+    source = input_dir[1]
+    assert source != output_dir[1], "publisher clears its output before copying"
+    assert f'-C "{source}"' in deploy, "publisher must read the extracted manual"
+    assert f'test -f "{source}/index.html"' in deploy
+    assert "uses: actions/upload-pages-artifact@" not in deploy, "publisher already uploads Pages"
+
+    branch = (ROOT / ".github/workflows/manual.yml").read_text(encoding="utf-8")
+    assert f"main-dir: {source}\n" in branch
+    assert f"output-dir: {output_dir[1]}\n" in branch
+    assert "actions/deploy-pages@" not in branch
 
 
 def _git(root, *args):
