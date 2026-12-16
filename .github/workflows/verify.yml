@@ -163,7 +163,7 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     permissions:
       contents: write
-    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release.yml@dee1f78c4ef84079a13b8d10905a09272583dde4 # v1.5.11
+    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release.yml@fce74e5cd29c121df13dc85c1523131e5fa55f43 # v1.5.12
     with:
       draft-release: true
   publish:
