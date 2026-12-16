@@ -251,16 +251,35 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
+      actions: read
       pages: write
       id-token: write
     concurrency:
-      group: health-pages
+      group: repository-manual-pages
       cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - name: Download release manual artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build-manual.outputs.artifact-id }}
+          path: ${{ runner.temp }}/release-site
+      - name: Extract release manual
+        run: |
+          mkdir -p "${{ runner.temp }}/merged-site"
+          tar -xf "${{ runner.temp }}/release-site/artifact.tar" -C "${{ runner.temp }}/merged-site"
+      - name: Assemble open PR previews
+        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/publish-pr-previews@c7b79cc828e2a4745c448ab765589e02f8d8a821 # v2.1.1
+        with:
+          workflows: '["Repository manual"]'
+          preview-workflow: manual.yml
+          release-dir: ${{ runner.temp }}/merged-site
+          output-dir: ${{ runner.temp }}/merged-site
+      - name: Upload merged Pages artifact
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: ${{ runner.temp }}/merged-site
       - id: deployment
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
-        with:
-          artifact_name: ${{ needs.build-manual.outputs.artifact-name }}
