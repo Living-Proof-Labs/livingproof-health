@@ -82,7 +82,20 @@ def test_release_and_publish_run_on_main_pushes_and_not_on_pull_requests():
     branch = (ROOT / ".github/workflows/manual.yml").read_text(encoding="utf-8")
     assert f"main-dir: {source}\n" in branch
     assert f"output-dir: {output_dir[1]}\n" in branch
-    assert "actions/deploy-pages@" not in branch
+    assert not re.search(r"uses:\s+actions/deploy-pages@", branch)
+
+    expected_name = "github-pages-${{ github.run_attempt }}"
+    shared_deploy = "Living-Proof-Labs/living-proof-labs.github.io/.github/actions/deploy-pages@"
+    assert shared_deploy in deploy
+    assert f"artifact-name: {expected_name}" in deploy
+    assert f"artifact_name: {expected_name}" in deploy
+    assert not re.search(r"uses:\s+actions/deploy-pages@", deploy)
+
+    previews = (ROOT / ".github/workflows/manual-previews.yml").read_text(encoding="utf-8")
+    assert shared_deploy in previews
+    assert f"artifact-name: {expected_name}" in previews
+    assert f"artifact_name: {expected_name}" in previews
+    assert not re.search(r"uses:\s+actions/deploy-pages@", previews)
 
 
 def _git(root, *args):
