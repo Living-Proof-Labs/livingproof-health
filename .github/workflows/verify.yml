@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Build the unpublished development image locally until registry publication (#4).
+# Run inside the pinned shared development image.
 # Adversarial cases run only inside this memory/time-constrained Docker environment.
 name: Verify
 on:
@@ -39,14 +39,21 @@ jobs:
           fetch-tags: true
       - name: Test the isolated PyPI handoff contract without network or credentials
         run: python3 -m unittest tools.test_pypi_handoff tools.test_prepare_pypi
-      - name: Build local test image
-        run: docker build --target development -t health-test .
+      - name: Resolve pinned development image from compose.yml
+        run: |
+          image=$(sed -nE 's|^[[:space:]]*image:[[:space:]]*(ghcr\.io/living-proof-labs/livingproof:[0-9]+\.[0-9]+\.[0-9]+-development@sha256:[a-f0-9]{64})[[:space:]]*$|\1|p' compose.yml)
+          if [[ ! "$image" =~ ^ghcr\.io/living-proof-labs/livingproof:[0-9]+\.[0-9]+\.[0-9]+-development@sha256:[a-f0-9]{64}$ ]]; then
+            echo 'Expected one digest-pinned Living Proof development image in compose.yml.' >&2
+            exit 1
+          fi
+          printf 'DEV_IMAGE=%s\n' "$image" >> "$GITHUB_ENV"
       - name: Prepare dependencies inside constrained Docker
         run: |
           mkdir -p "$RUNNER_TEMP/health-deps"
           docker run --rm --memory=512m --memory-swap=512m --cpus=2 --pids-limit=128 \
             --user "$(id -u):$(id -g)" \
-            -v "$PWD:/workspace/health" -v "$RUNNER_TEMP/health-deps:/tmp" health-test \
+            -e HOME=/tmp -e UV_PROJECT_ENVIRONMENT=/tmp/health-venv -e UV_CACHE_DIR=/tmp/health-uv-cache \
+            -v "$PWD:/workspace/health" -v "$RUNNER_TEMP/health-deps:/tmp" -w /workspace/health "$DEV_IMAGE" \
             timeout --kill-after=5 300 bash tools/review/prepare.sh
       - name: Smoke-test candidate Python archives in the published development image
         env:
@@ -55,7 +62,7 @@ jobs:
           set -euo pipefail
           if git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null &&
              git diff --quiet "$BASE_SHA" HEAD -- .github/workflows/verify.yml \
-               .github/workflows/publish-pypi.yml Dockerfile Taskfile.yml pyproject.toml \
+               .github/workflows/publish-pypi.yml compose.yml Taskfile.yml pyproject.toml \
                hatch_build.py uv.lock src tools/package.py ':(glob)tools/*pypi*'; then
             echo 'No change to Python packaging or archive verification.'
             exit 0
@@ -64,7 +71,8 @@ jobs:
           revision=$(git rev-parse HEAD)
           time docker run --rm --network=none --memory=512m --memory-swap=512m --cpus=2 --pids-limit=128 \
             --user "$(id -u):$(id -g)" -e VERSION=0.0.0 \
-            -v "$PWD:/workspace/health" -v "$RUNNER_TEMP/health-deps:/tmp" health-test \
+            -e HOME=/tmp -e UV_PROJECT_ENVIRONMENT=/tmp/health-venv -e UV_CACHE_DIR=/tmp/health-uv-cache \
+            -v "$PWD:/workspace/health" -v "$RUNNER_TEMP/health-deps:/tmp" -w /workspace/health "$DEV_IMAGE" \
             timeout --kill-after=5 120 task package
           (cd dist && sha256sum --strict -c SHA256SUMS)
           time bash tools/run_pypi_archive_check.sh dist 0.0.0 "$revision"
@@ -74,15 +82,19 @@ jobs:
         run: |
           docker run --rm --network=none --memory=512m --memory-swap=512m --cpus=2 --pids-limit=128 \
             --user "$(id -u):$(id -g)" -e REVIEW_HEAD \
-            -v "$PWD:/workspace/health" -v "$RUNNER_TEMP/health-deps:/tmp" health-test \
+            -e HOME=/tmp -e UV_PROJECT_ENVIRONMENT=/tmp/health-venv -e UV_CACHE_DIR=/tmp/health-uv-cache \
+            -v "$PWD:/workspace/health" -v "$RUNNER_TEMP/health-deps:/tmp" -w /workspace/health "$DEV_IMAGE" \
             timeout --kill-after=5 300 bash tools/review/verify.sh
-      - name: Smoke-test the documented offline replay image
+      - name: Smoke-test the offline recorded-replay demo
         run: |
-          docker build --target replay-example -t health-replay-example .
           output="$(mktemp -d "$RUNNER_TEMP/health-replay.XXXXXX")"
-          docker run --rm --network none --memory=512m --memory-swap=512m --cpus=2 --pids-limit=128 \
+          docker run --rm --network=none --memory=512m --memory-swap=512m --cpus=2 --pids-limit=128 \
             --user "$(id -u):$(id -g)" \
-            -v "$output:/output" health-replay-example
+            -e HOME=/tmp -e UV_PROJECT_ENVIRONMENT=/tmp/health-venv -e UV_CACHE_DIR=/tmp/health-uv-cache \
+            -e UV_OFFLINE=1 \
+            -v "$PWD:/workspace/health" -v "$RUNNER_TEMP/health-deps:/tmp" -v "$output:/output" \
+            -w /workspace/health "$DEV_IMAGE" \
+            timeout --kill-after=5 300 task replay-example -- --output /output/demo
           grep -F '| Installed Health host plugin | PASS |' "$output/demo/comparison.md"
           grep -F '| Actual scenario evaluator, replay-derived summary | PASS |' "$output/demo/comparison.md"
           grep -F '| Actual scenario evaluator, original saved summary | PASS |' "$output/demo/comparison.md"
@@ -118,9 +130,10 @@ jobs:
         run: |
           docker run --rm --memory=512m --memory-swap=512m --cpus=2 --pids-limit=128 \
             --user "$(id -u):$(id -g)" \
+            -e HOME=/tmp -e UV_PROJECT_ENVIRONMENT=/tmp/health-venv -e UV_CACHE_DIR=/tmp/health-uv-cache \
             -e GITHUB_TOKEN -e GITHUB_REPOSITORY -e HEAD_SHA -e PUBLISH_CHECK \
             -e GITHUB_OUTPUT -e GITHUB_STEP_SUMMARY \
-            -v "$PWD:/workspace/health" -v "$RUNNER_TEMP:$RUNNER_TEMP" health-test \
+            -v "$PWD:/workspace/health" -v "$RUNNER_TEMP:$RUNNER_TEMP" -w /workspace/health "$DEV_IMAGE" \
             timeout --kill-after=5 60 python tools/test_results.py \
               --name "Health tests (${{ matrix.architecture }})" --path artifacts/tests.xml --publish-check "$PUBLISH_CHECK"
       - name: Retain the JUnit report
@@ -151,8 +164,8 @@ jobs:
           ACTIONLINT_SHA256: ${{ matrix.actionlint_sha256 }}
         run: |
           docker run --rm --memory=512m --memory-swap=512m --cpus=2 --pids-limit=128 \
-            --user "$(id -u):$(id -g)" -e ACTIONLINT_ARCHIVE -e ACTIONLINT_SHA256 \
-            -v "$PWD:/workspace/health:ro" health-test timeout --kill-after=5 60 bash -ec '
+            --user "$(id -u):$(id -g)" -e HOME=/tmp -e ACTIONLINT_ARCHIVE -e ACTIONLINT_SHA256 \
+            -v "$PWD:/workspace/health:ro" -w /workspace/health "$DEV_IMAGE" timeout --kill-after=5 60 bash -ec '
               curl -fsSL -o "/tmp/$ACTIONLINT_ARCHIVE" \
                 "https://github.com/rhysd/actionlint/releases/download/v1.7.12/$ACTIONLINT_ARCHIVE"
               echo "$ACTIONLINT_SHA256  /tmp/$ACTIONLINT_ARCHIVE" | sha256sum -c -
@@ -182,8 +195,14 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
           persist-credentials: false
-      - name: Build local test image
-        run: docker build --target development -t health-test .
+      - name: Resolve pinned development image from compose.yml
+        run: |
+          image=$(sed -nE 's|^[[:space:]]*image:[[:space:]]*(ghcr\.io/living-proof-labs/livingproof:[0-9]+\.[0-9]+\.[0-9]+-development@sha256:[a-f0-9]{64})[[:space:]]*$|\1|p' compose.yml)
+          if [[ ! "$image" =~ ^ghcr\.io/living-proof-labs/livingproof:[0-9]+\.[0-9]+\.[0-9]+-development@sha256:[a-f0-9]{64}$ ]]; then
+            echo 'Expected one digest-pinned Living Proof development image in compose.yml.' >&2
+            exit 1
+          fi
+          printf 'DEV_IMAGE=%s\n' "$image" >> "$GITHUB_ENV"
       - name: Require the verified tag, then build and smoke the packages
         env:
           VERSION: ${{ needs.release.outputs.version }}
@@ -193,8 +212,9 @@ jobs:
         run: |
           docker run --rm --memory=512m --memory-swap=512m --cpus=2 --pids-limit=128 \
             --user "$(id -u):$(id -g)" \
+            -e HOME=/tmp -e UV_PROJECT_ENVIRONMENT=/tmp/health-venv -e UV_CACHE_DIR=/tmp/health-uv-cache \
             -e VERSION -e RELEASE_TAG -e VERIFIED_COMMIT -e SOURCE_COMMIT \
-            -v "$PWD:/workspace/health" health-test \
+            -v "$PWD:/workspace/health" -w /workspace/health "$DEV_IMAGE" \
             timeout --kill-after=5 300 bash -c \
             'python tools/release_check.py && task setup && task package && task smoke'
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

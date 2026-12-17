@@ -6,27 +6,23 @@ portable JSON, a readable report and a local HTML viewer without an external
 viewer, server or paid service.
 It is a Health integration example, not the general scenario binding runner.
 
-## Prepare once, run offline
+## Prepare and run in the shared development container
 
-From the repository root, build the development example image. This setup may
-fetch dependencies pinned in `uv.lock` (including host CLI v1.5.4 and scenario
-evaluator v1.3.8). The evaluator and host are development dependencies only.
-Health is installed non-editably in the image; commands discover its installed
-entry point. No source-tree import override is used.
-
-```sh
-docker build --target replay-example -t health-replay-example .
-mkdir -p artifacts/replay-example
-```
-
-Then this **one Docker command** runs the prepared demonstration offline and
-prints the report. Use a new output directory on each run; an existing report
-is never silently reused or overwritten.
+From the repository root, run the demonstration in the pinned shared
+`-development` container. This setup syncs dependencies pinned in `uv.lock`
+(including host CLI v1.5.4 and scenario evaluator v1.3.8) non-editably into a
+job directory (`/tmp/replay-example`), then runs the demo. The evaluator and
+host are development dependencies only. Health is installed non-editably in the
+job environment; commands discover its installed entry point. No source-tree
+import override is used.
 
 ```sh
-docker run --rm --network none --user "$(id -u):$(id -g)" \
-  -v "$PWD/artifacts/replay-example:/output" health-replay-example
+task dev:replay-example
 ```
+
+Use a new output directory on each run; an existing report is never silently
+reused or overwritten. To pass custom arguments (for example a different output
+directory or threshold), append `--` followed by the `demo.py` flags.
 
 Open `artifacts/replay-example/demo/comparison.md`. The adjacent files are:
 
@@ -56,12 +52,10 @@ There are 614 snapshots, from 0 to 12260000000 ns, spaced 20000000 ns apart
 (50 Hz). The original summary and replay differ in precision; neither replaces
 the other. At `--minimum-m 0.74637`, equality passes both paths. At
 `--minimum-m 0.74638`, Health and the replay-summary evaluator FAIL while the
-rounded original-summary evaluator still PASSes. Try that case offline:
+rounded original-summary evaluator still PASSes. Try that case:
 
 ```sh
-docker run --rm --network none --user "$(id -u):$(id -g)" \
-  -v "$PWD/artifacts/replay-example:/output" health-replay-example \
-  --output /output/boundary --minimum-m 0.74638 --frame-id world
+task dev:replay-example -- --output artifacts/replay-example/boundary --minimum-m 0.74638 --frame-id world
 ```
 
 A completed comparison exits zero even when a path reports FAIL: this command
@@ -81,12 +75,11 @@ livingproof capability health seek replay.json --time-ns 12260000001
 livingproof capability health assess replay.json --minimum-m 0.5 --frame-id world
 ```
 
-To inspect the exported replay yourself with the prepared image:
+To inspect the exported replay yourself inside the development container:
 
 ```sh
-docker run --rm --network none --entrypoint livingproof \
-  -v "$PWD/artifacts/replay-example:/output:ro" health-replay-example \
-  capability health seek /output/demo/replay.json --time-ns 4440000000
+docker compose run --rm --user "$(id -u):$(id -g)" development \
+  bash -c 'UV_PROJECT_ENVIRONMENT=/tmp/replay-example uv sync --locked --no-editable --no-python-downloads && /tmp/replay-example/bin/livingproof capability health seek artifacts/replay-example/demo/replay.json --time-ns 4440000000'
 ```
 
 The exact-time output has `"time_ns": "4440000000"` and base-pose position

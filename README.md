@@ -72,7 +72,7 @@ The installed package requires Python `>=3.11`. Development/tests require Python
 `>=3.12` because the test-only scenario evaluator requires it (Docker uses `3.12.12`).
 The prepared environment also needs
 [uv](https://docs.astral.sh/uv/), [Task](https://taskfile.dev) `3.54.0`, and Node.js
-22 or later for the JavaScript timestamp regression (Docker and CI pin `22.23.5`).
+22 or later for the JavaScript timestamp regression (Docker and CI use Node.js `24` in the shared `-development` image).
 Node is a development-only dependency; installed Health commands require no JavaScript runtime.
 
 ```sh
@@ -89,12 +89,12 @@ task dev:verify
 
 ### Docker and development container
 
-From a host with Docker and Docker Compose (builds the `development` target
-from `Dockerfile` with Python `3.12.12`, `uv` `0.12.23`, Task `3.54.0`, and
-Node.js `22.23.5`):
+From a host with Docker and Docker Compose (uses the pinned shared Living Proof
+`-development` image with Python `3.12`, `uv` `0.13.15`, Task `3.54.0`, and
+Node.js `24`):
 
 ```sh
-task dev:build
+task dev:pull
 task dev:verify
 ```
 
@@ -133,7 +133,7 @@ uv cache:
 LIVINGPROOF_WHEEL_DIR=/path/to/wheels task verify
 ```
 
-Continuous integration builds the local development image on both
+Continuous integration runs inside the pinned shared Living Proof `-development` image on both
 `ubuntu-24.04` (`amd64`) and `ubuntu-24.04-arm` (`arm64`), runs the full suite in
 constrained Docker, retains per-case resource measurements with JUnit, and checks
 workflows with `actionlint`. No adversarial case runs directly on the host.
@@ -146,11 +146,9 @@ the job summary and retained JUnit artifact remain the evidence for those runs.
 
 ### Deferred infrastructure adoption
 
-The development image has not been published. CI builds it locally on the Ubuntu runners,
-and the development container builds the local Dockerfile.
-[Issue #4](https://github.com/Living-Proof-Labs/livingproof-health/issues/4) tracks
-image publication and migration of CI/development containers to a shared
-multi-architecture digest.
+Compose, the development container, and CI use the pinned shared multi-architecture
+`livingproof` `-development` image ([Issue #137](https://github.com/Living-Proof-Labs/livingproof-health/issues/137),
+[Issue #4](https://github.com/Living-Proof-Labs/livingproof-health/issues/4)).
 
 The generated manual and GitHub Pages adoption are not complete.
 [Issue #5](https://github.com/Living-Proof-Labs/livingproof-health/issues/5) tracks

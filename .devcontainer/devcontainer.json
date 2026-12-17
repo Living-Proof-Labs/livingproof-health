@@ -1,10 +1,6 @@
 {
   "name": "Living Proof Labs health",
-  "build": {
-    "dockerfile": "../Dockerfile",
-    "context": "..",
-    "target": "development"
-  },
+  "image": "ghcr.io/living-proof-labs/livingproof:17.1.1-development@sha256:37048004b51a4688020e0e9865d1be513102e97043ef87580bdc80c45529018e",
   "workspaceFolder": "/workspace/health",
   "workspaceMount": "source=${localWorkspaceFolder},target=/workspace/health,type=bind",
   "remoteUser": "vscode",
@@ -27,6 +23,9 @@
     "--pids-limit=128"
   ],
   "containerEnv": {
-    "HEALTH_BOUNDED_TESTS": "1"
+    "HEALTH_BOUNDED_TESTS": "1",
+    "HOME": "/tmp",
+    "UV_CACHE_DIR": "/tmp/health-uv-cache",
+    "UV_PROJECT_ENVIRONMENT": "/tmp/health-venv"
   }
 }
