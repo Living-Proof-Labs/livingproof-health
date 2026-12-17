@@ -55,7 +55,7 @@ jobs:
       actions: write
       contents: read
     steps:
-      - uses: Living-Proof-Labs/pypi-action/.github/actions/dispatch-pypi@a92829a08e6735a6688ff2af3ee660262f918e7f # v1.3.3
+      - uses: Living-Proof-Labs/pypi-action/.github/actions/dispatch-pypi@ecba3b853abfacabaa1ff8443e72d10ad504097a # v1.3.7
         with:
           tag: ${{ needs.identify.outputs.tag }}
           source-sha: ${{ github.event.workflow_run.head_sha }}
