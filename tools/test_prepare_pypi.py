@@ -154,8 +154,8 @@ class PreparePypiTests(unittest.TestCase):
         docker.write_text('#!/bin/sh\nprintf "%s\\n" "$@" > "$DOCKER_ARGUMENTS"\n')
         docker.chmod(0o755)
 
-        def run(dockerfile):
-            (root / "Dockerfile").write_text(dockerfile)
+        def run(compose_text):
+            (root / "compose.yml").write_text(compose_text)
             return subprocess.run(
                 ["bash", str(launcher), str(archives), VERSION, COMMIT],
                 env={
@@ -169,9 +169,9 @@ class PreparePypiTests(unittest.TestCase):
             )
 
         image = f"ghcr.io/living-proof-labs/livingproof:4.8.7-development@sha256:{'a' * 64}"
-        pinned = f"FROM {image} AS development\n"
-        for invalid in ("", pinned.split("@", 1)[0] + " AS development\n", pinned * 2):
-            with self.subTest(dockerfile=invalid):
+        pinned = f"services:\n  development:\n    image: {image}\n"
+        for invalid in ("", f"    image: {image.split('@', 1)[0]}\n", pinned * 2):
+            with self.subTest(compose_text=invalid):
                 result = run(invalid)
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("Expected one digest-pinned", result.stderr)
@@ -211,7 +211,7 @@ class PreparePypiTests(unittest.TestCase):
         self.assertIn("architecture: arm64\n            runner: ubuntu-24.04-arm\n", validation)
         self.assertIn("artifact-ids: ${{ needs.prepare.outputs.artifact-id }}", validation)
         self.assertIn("checksums: ${{ needs.prepare.outputs.checksums }}", validation)
-        self.assertIn("Dockerfile", launcher)
+        self.assertIn("compose.yml", launcher)
         self.assertIn("/archives:ro", launcher)
         self.assertIn("/health-check.sh:ro", launcher)
         self.assertNotIn("GH_TOKEN:", validation)

@@ -34,16 +34,28 @@ tasks:
     desc: Verify dist/ artifacts, checksums, isolated installation, and host CLI replay
     cmds:
       - uv run --locked --no-sync --no-python-downloads python -m tools.smoke
-  dev:build:
-    platforms: [linux]
-    desc: Build the shared Docker development target
+  replay-example:
+    desc: Sync non-editable dependencies into a job directory and run the recorded-replay demo
     cmds:
-      - docker compose build development
+      - |
+        env_dir="${REPLAY_EXAMPLE_ENV:-/tmp/replay-example}"
+        UV_PROJECT_ENVIRONMENT="$env_dir" uv sync --locked --no-editable --no-python-downloads
+        PATH="$env_dir/bin:$PATH" "$env_dir/bin/python" examples/recorded-replay/demo.py {{if .CLI_ARGS}}{{.CLI_ARGS}}{{else}}--output "${REPLAY_EXAMPLE_OUTPUT:-artifacts/replay-example/demo}"{{end}}
+  dev:pull:
+    platforms: [linux]
+    desc: Pull the pinned shared Docker development image
+    cmds:
+      - docker compose pull development
   dev:verify:
     platforms: [linux]
     desc: Run setup and all tests, including installed host CLI integration, in Docker
     cmds:
       - docker compose run --rm --user "$(id -u):$(id -g)" -e LIVINGPROOF_NETWORK=1 development timeout 300 bash -c 'task setup && task verify'
+  dev:replay-example:
+    platforms: [linux]
+    desc: Run the recorded-replay demonstration in the shared development container
+    cmds:
+      - docker compose run --rm --user "$(id -u):$(id -g)" -e LIVINGPROOF_NETWORK=1 development timeout 300 task replay-example -- {{.CLI_ARGS}}
   dev:shell:
     platforms: [linux]
     desc: Open the development container and set up its environment

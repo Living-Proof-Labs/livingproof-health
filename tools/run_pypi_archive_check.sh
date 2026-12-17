@@ -8,9 +8,9 @@ archives=$(realpath -- "$1")
 version=$2
 commit=$3
 
-image=$(sed -nE 's|^FROM (ghcr\.io/living-proof-labs/livingproof:[0-9]+\.[0-9]+\.[0-9]+-development@sha256:[a-f0-9]{64}) AS development$|\1|p' "$root/Dockerfile")
+image=$(sed -nE 's|^[[:space:]]*image:[[:space:]]*(ghcr\.io/living-proof-labs/livingproof:[0-9]+\.[0-9]+\.[0-9]+-development@sha256:[a-f0-9]{64})[[:space:]]*$|\1|p' "$root/compose.yml")
 if [[ ! "$image" =~ ^ghcr\.io/living-proof-labs/livingproof:[0-9]+\.[0-9]+\.[0-9]+-development@sha256:[a-f0-9]{64}$ ]]; then
-  echo 'Expected one digest-pinned Living Proof development image in Dockerfile.' >&2
+  echo 'Expected one digest-pinned Living Proof development image in compose.yml.' >&2
   exit 1
 fi
 

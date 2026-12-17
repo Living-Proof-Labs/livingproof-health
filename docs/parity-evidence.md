@@ -110,7 +110,6 @@ LIVINGPROOF_NETWORK=1 task verify
 On a Docker host:
 
 ```sh
-task dev:build
 task dev:verify
 ```
 
