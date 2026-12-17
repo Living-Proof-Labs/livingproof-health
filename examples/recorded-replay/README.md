@@ -200,19 +200,17 @@ replace validators or change the producer.
 The Health-owned template can open a published `livingproof-evaluator-health/1`
 `health.json` without MCAP conversion or another simulation. This is a local
 viewer demonstration, not a production report artifact or a scenario comparison.
-Use the prepared development environment (`task setup`). The published report
-history can be reset, so begin at the
-[stable G1 latest report](https://docs.livingprooflabs.com/verification-reports-action/reports/g1/unitree-g1/stock-mujoco-hallway/latest/)
-each time; do not bookmark a particular run's data URL.
+Use the prepared development environment (`task setup`). Start with a trusted
+report for the run you want to replay. It must retain the Health evaluator's
+original `health.json` and publish the SHA-256 of that file.
 
-1. Follow **Latest report** if the page does not redirect automatically. In that
-   report's **Health** card, open **Recorded data** and save the original file as
+1. Open the Health evaluation's recorded data and save the original file as
    `health.json` in your working directory. Do not copy/paste or reformat its JSON.
-2. On the **same run's report page**, expand **Full lossless report**. Find
-   `advisory_results`, then `livingproof-health` → `advisory` → `details_file`.
-   Confirm its `uri` is `health.json` and copy its complete `sha256` value.
-   Do not use a descriptor, MCAP, or another run's checksum. If Health, Recorded
-   data, or this checksum is absent, stop: that report cannot supply this example.
+2. In that same run's report or evidence manifest, confirm the download is
+   `health.json` and copy the SHA-256 recorded for that exact file. Do not use a
+   descriptor, MCAP, or another run's checksum. If the original bytes or their
+   recorded checksum are absent, use the retained recording walkthrough above
+   instead; that report cannot supply this example.
 3. Replace the placeholder below with that report-published checksum. Verify the
    downloaded bytes **before** reading their run/configuration/trial identity:
 
@@ -234,8 +232,8 @@ PYTHON
 
 Computing a hash of arbitrary input and using that as the expected checksum is
 not provenance verification. The expected value must come from the report.
-If the history disappears during download, restart from latest; never mix a
-previous report's checksum with new data.
+If the report disappears during download, choose another report and start over.
+Never mix a previous report's checksum with new data.
 
 4. Choose one printed trial. Replace the three placeholders below with its exact
    `run_id`, `configuration`, and integer `index`. Keep the same verified file and
@@ -346,8 +344,7 @@ The viewer accepts the existing fragment fields `file`, `sha256`, `run`,
 `configuration` and `trial`. Data remains adjacent under `data/` on the same origin;
 the loader verifies its bounded response before parsing and refuses invalid data.
 This asset is trusted executable code, not evaluator output. The Health evaluator
-continues to return data only. See related evaluator-health issue #13 and Action
-#74 for the separately reviewed report integration. This PR does not publish a
+continues to return data only. See evaluator-health issue #13 for the historical report integration discussion. This PR does not publish a
 viewer site or change the evaluator descriptor.
 
 ## Posture at the playhead (local, explicit criterion)
