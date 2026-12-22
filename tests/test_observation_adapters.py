@@ -143,6 +143,8 @@ def test_real_robot_observation_recordings_produce_health_snapshots(recording, e
     for key in ("base_pose", "joints", "sensors", "contacts"):
         assert summary["signals"][key]["status"] == "not_checked"
         assert key in summary["not_checked_signals"]
+    for hw_sig in UNRECORDED_HARDWARE_SIGNALS:
+        assert hw_sig in summary["not_checked_signals"]
 
     # Missing base_pose must never be assessed as PASS.
     verdict = assess_base_height(replay, minimum_m=0.1, frame_id="world")
