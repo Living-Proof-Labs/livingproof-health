@@ -27,6 +27,9 @@ livingproof-health = "livingproof_health.cli:health"
 [project.entry-points."livingproof.capability.commands"]
 health = "livingproof_health.cli:health"
 
+[project.entry-points."livingproof.health_adapters"]
+host-vitals = "livingproof_health.host_vitals:HostVitalsAdapter"
+
 [tool.hatch.version]
 source = "vcs"
 
