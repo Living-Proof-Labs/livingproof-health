@@ -54,7 +54,10 @@ def read_replay(path):
 @health.command()
 @click.argument("recording", type=click.Path(exists=True, dir_okay=False, path_type=Path))
 @click.option(
-    "--topic", default="/base_pose", show_default=True, help="JSON PoseInFrame channel (metres)."
+    "--topic",
+    default="/base_pose",
+    show_default=True,
+    help="MCAP topic (/base_pose, /sim/observation, /robot/observation, or 'auto').",
 )
 @click.option(
     "--limits",
@@ -88,7 +91,8 @@ def replay(recording, topic, limits_path, output):
 
     try:
         limits = Limits.from_file(limits_path) if limits_path else Limits()
-        result = read_mcap(recording, topic=topic, limits=limits)
+        selected_topic = None if topic == "auto" else topic
+        result = read_mcap(recording, topic=selected_topic, limits=limits)
         with replay_json(result, limits) as stream:
             if output is None:
                 shutil.copyfileobj(stream, sys.stdout.buffer, length=65536)
