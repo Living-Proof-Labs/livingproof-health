@@ -11,10 +11,12 @@ There is no sampling, truncation or invented observation on exhaustion.
 ## Policy and configuration
 
 The defaults accommodate the retained 614-snapshot original recording with substantial
-headroom. They deliberately bound this in-memory observation API, rather than
-promise to hold an arbitrarily long recording. At roughly 500 serialized bytes
-per snapshot, the 8 MiB retention budget holds about five minutes at 50 Hz; actual
-capacity depends on fields/provenance. Larger useful recordings can explicitly
+headroom, and the 64 MiB retention default also holds long robot recordings such as
+the 2701-snapshot G1 MuJoCo FAIL run (about 11.6 MB of canonical simulator snapshots,
+roughly 4.3 KB each with full joints, sensors and contacts). They deliberately bound
+this in-memory observation API, rather than promise to hold an arbitrarily long
+recording. Actual capacity depends on fields/provenance; the separate 32 MiB
+output budget (output_bytes) bounds the serialized replay. Larger useful recordings can explicitly
 raise relevant limits, within hard ceilings, or be processed separately by their
 producer without silently decimating them here.
 
@@ -31,7 +33,7 @@ producer without silently decimating them here.
 | `chunks` | 1,000 | Every chunk, selected or not |
 | `metadata_bytes` | 8 MiB | Cumulative schema/channel body bytes, including repeated summary definitions |
 | `snapshots` | 20,000 | Selected snapshots retained |
-| `retained_bytes` | 8 MiB | Canonical serialized selected snapshots, including full provenance |
+| `retained_bytes` | 64 MiB | Canonical serialized selected snapshots, including full provenance |
 | `output_bytes` | 32 MiB | Exact UTF-8 canonical output, framing and newline included |
 | `json_depth` | 64 | Selected JSON payload nesting before decoding |
 
