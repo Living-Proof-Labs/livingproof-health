@@ -39,7 +39,7 @@ class Limits:
     chunks: int = 1000
     metadata_bytes: int = 8 << 20
     snapshots: int = 20_000
-    retained_bytes: int = 8 << 20
+    retained_bytes: int = 64 << 20
     output_bytes: int = 32 << 20
     json_depth: int = 64
 

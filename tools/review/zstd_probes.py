@@ -234,7 +234,7 @@ def main():
     cases = ET.parse(ROOT / "artifacts/tests.xml").findall(".//testcase")
     resources = list((ROOT / "artifacts/bounds").glob("*.json"))
     existing_ok = (
-        len(cases) == 326  # 300 existing cases plus 26 health adapter cases.
+        len(cases) == 328  # 300 existing cases plus 26 health adapter and 2 replay budget cases.
         and all(
             not any(c.find(tag) is not None for tag in ("failure", "error", "skipped"))
             for c in cases
