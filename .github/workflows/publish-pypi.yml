@@ -69,7 +69,7 @@ jobs:
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
         with:
           version: '0.14.0'
-      - uses: Living-Proof-Labs/pypi-action/.github/actions/check-pypi-metadata@4897f7d5d774ea2b04b699b3ef89c17b020e1657 # v1.4.0
+      - uses: Living-Proof-Labs/pypi-action/.github/actions/check-pypi-metadata@0a24029c371def4a641e3b9d319dc7e378a5a2b4 # v1.4.3
       - name: Retain the authenticated Python distributions
         id: retain
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -104,7 +104,7 @@ jobs:
           path: pypi-dist/
           merge-multiple: true
       - name: Recheck the authenticated bytes before execution
-        uses: Living-Proof-Labs/pypi-action/.github/actions/verify-pypi@4897f7d5d774ea2b04b699b3ef89c17b020e1657 # v1.4.0
+        uses: Living-Proof-Labs/pypi-action/.github/actions/verify-pypi@0a24029c371def4a641e3b9d319dc7e378a5a2b4 # v1.4.3
         with:
           checksums: ${{ needs.prepare.outputs.checksums }}
       - name: Validate wheel and source archive in the published development image
@@ -135,7 +135,7 @@ jobs:
           path: pypi-dist/
           merge-multiple: true
       - name: Recheck transferred bytes before publication
-        uses: Living-Proof-Labs/pypi-action/.github/actions/verify-pypi@4897f7d5d774ea2b04b699b3ef89c17b020e1657 # v1.4.0
+        uses: Living-Proof-Labs/pypi-action/.github/actions/verify-pypi@0a24029c371def4a641e3b9d319dc7e378a5a2b4 # v1.4.3
         with:
           checksums: ${{ needs.prepare.outputs.checksums }}
       - name: Publish the tested bytes through Trusted Publishing
