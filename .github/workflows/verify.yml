@@ -176,7 +176,7 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     permissions:
       contents: write
-    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release.yml@52da1cf84c31725d5965e24104433af6a81e653b # v1.5.25
+    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release.yml@411a603e907f3fe7966e2e396da6e1013146ca13 # v1.5.26
     with:
       draft-release: true
   publish:
@@ -256,7 +256,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - id: build
-        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/build-manual@620c1faac6c38ee08ad65fff4b3832ff018614df # v2.9.1
+        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/build-manual@4c5279cd00bd7f953b853715c785e4b9fa5ba313 # v2.9.2
         with:
           mode: release
           version: ${{ needs.release.outputs.version }}
@@ -293,13 +293,13 @@ jobs:
           tar -xf "${{ runner.temp }}/release-site/artifact.tar" -C "${{ runner.temp }}/release-manual"
           test -f "${{ runner.temp }}/release-manual/index.html"
       - name: Assemble and upload the release manual with open PR previews
-        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/publish-pr-previews@620c1faac6c38ee08ad65fff4b3832ff018614df # v2.9.1
+        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/publish-pr-previews@4c5279cd00bd7f953b853715c785e4b9fa5ba313 # v2.9.2
         with:
           main-dir: ${{ runner.temp }}/release-manual
           preview-workflow: manual.yml
           output-dir: ${{ runner.temp }}/combined-site
           artifact-name: github-pages-${{ github.run_attempt }}
       - id: deployment
-        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/deploy-pages@620c1faac6c38ee08ad65fff4b3832ff018614df # v2.9.1
+        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/deploy-pages@4c5279cd00bd7f953b853715c785e4b9fa5ba313 # v2.9.2
         with:
           artifact_name: github-pages-${{ github.run_attempt }}
