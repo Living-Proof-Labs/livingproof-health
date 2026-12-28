@@ -1,6 +1,6 @@
 services:
   development:
-    image: ghcr.io/living-proof-labs/livingproof:17.9.15-development@sha256:9dfd9d440a578dfffd7efabb4c9b92cab8c236af553f175cdfeb6e98595ba66b
+    image: ghcr.io/living-proof-labs/livingproof:17.9.19-development@sha256:6a5041f6984ab2b0af0ae47c04ea99f3ffd82092f3d0333e1a95a9603b6c3fa5
     working_dir: /workspace/health
     user: vscode
     volumes:
