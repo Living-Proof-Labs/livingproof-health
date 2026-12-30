@@ -7,7 +7,7 @@ whole-trial or hardware parity. Keep issue #1 open while that parity is unproven
 ## Two actual paths, one declared evidence set
 
 `tests/test_scenario_parity.py` runs the installed
-`livingproof-evaluator-scenario` **v1.3.8**, through its public
+`livingproof-evaluator-scenario` **2.7.16** from PyPI, through its public
 `EVALUATE["hallway-fall"]` entry point and actual parameter resolution. The test
 prepares a `min_base_height` observation from explicitly enumerated samples; it
 does not copy the evaluator's comparison rule. The other path writes actual MCAP
@@ -24,12 +24,17 @@ The helper is confined to the tests, has no runner entry point, and invokes no
 simulator. It does not duplicate the scenario MCAP-runner work in
 [livingproof-evaluator-scenario#1](https://github.com/Living-Proof-Labs/livingproof-evaluator-scenario/issues/1).
 
-The evaluator is in the **development dependency group only**. Its released Git
-tag resolves in `uv.lock` to `c1531f52f2df030d2ea85b9ce91fb5c01983cef5`; its scenario
-parameters dependency is v2.2.0 at `23bec516bda29be7b26555286cbf2e8217ac5c81`.
-The test verifies installed versions, Git provenance, and the evaluator source
-checksum. These development dependencies require Python 3.12; the Health runtime
-requirement remains Python >=3.11 and its wheel does not depend on either package.
+The evaluator is in the **development dependency group only**, installed from
+PyPI (`uv.lock` records SHA-256 hashes with no Git sources). Version `2.7.16`
+corresponds to tag `v2.7.16` (`ee9e028fa944fdd3e4854e10b379266a1ecfe08a`); its
+scenario parameters dependency resolves from PyPI to `5.6.13` (tag `v5.6.13`,
+`f4c63ac43c2343d468d499fa3505e90cd0946bcd`), and `livingproof-worlds` resolves
+from PyPI to `2.5.12`. Earlier historical descriptions (`docs/diagnostic-sidecar.md`
+and `docs/original-recording.md`) document slices originally run against `v1.3.8`
+from Git before PyPI publication. The test verifies installed versions, absence
+of direct/VCS URL install metadata (`direct_url.json`), and the evaluator source checksum. These
+development dependencies require Python 3.12; the Health runtime requirement
+remains Python >=3.11 and its wheel does not depend on them.
 
 ## Executable cases and expected outcomes
 
@@ -113,7 +118,7 @@ On a Docker host:
 task dev:verify
 ```
 
-Initial setup fetches the two commit-locked Git sources; later harness execution
+Initial setup fetches the hash-locked PyPI releases; later harness execution
 is offline. CI runs the same suite on amd64 and arm64, publishes individual case
 results, and retains JUnit artifacts for 30 days. The PR evidence identifies the
 exact tested Health head, environment, run, published case views, and artifacts.

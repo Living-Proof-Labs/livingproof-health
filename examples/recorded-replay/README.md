@@ -10,7 +10,7 @@ It is a Health integration example, not the general scenario binding runner.
 
 From the repository root, run the demonstration in the pinned shared
 `-development` container. This setup syncs dependencies pinned in `uv.lock`
-(including host CLI v1.5.4 and scenario evaluator v1.3.8) non-editably into a
+(including host CLI v1.5.4 and scenario evaluator 2.7.16 from PyPI) non-editably into a
 job directory (`/tmp/replay-example`), then runs the demo. The evaluator and
 host are development dependencies only. Health is installed non-editably in the
 job environment; commands discover its installed entry point. No source-tree

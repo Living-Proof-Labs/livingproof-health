@@ -125,8 +125,8 @@ end, or an interior interval without enough information to detect that omission.
 The adapter does not invent completeness evidence.
 
 The comparison matches the strict `<` behavior in
-[scenario evaluator v1.3.8, checks.py](https://github.com/Living-Proof-Labs/livingproof-evaluator-scenario/blob/v1.3.8/src/livingproof_evaluator_scenario/checks.py)
-(resolved `c1531f52f2df030d2ea85b9ce91fb5c01983cef5`). The
+[scenario evaluator v2.7.16, checks.py](https://github.com/Living-Proof-Labs/livingproof-evaluator-scenario/blob/v2.7.16/src/livingproof_evaluator_scenario/checks.py)
+(resolved `ee9e028fa944fdd3e4854e10b379266a1ecfe08a`). The
 [MuJoCo recorder v3.6.5](https://github.com/Living-Proof-Labs/livingproof-sim-mujoco/blob/v3.6.5/src/livingproof_sim_mujoco/media.py)
 records pose at 50 Hz and rounds position to five decimals. The evaluator's
 existing minimum comes from a saved simulation observation. Inspection of the

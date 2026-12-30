@@ -9,6 +9,7 @@ import hashlib
 from importlib.metadata import distribution
 import json
 from pathlib import Path
+import re
 
 from livingproof_evaluator_scenario import EVALUATE
 import livingproof_evaluator_scenario.checks as scenario_checks
@@ -69,26 +70,25 @@ def health(tmp_path, samples, threshold=0.5):
 
 def test_actual_evaluator_and_original_evidence_pins():
     package = distribution("livingproof-evaluator-scenario")
-    assert package.version == "1.3.8"
-    direct = json.loads(package.read_text("direct_url.json"))
-    assert direct["vcs_info"]["commit_id"] == PROVENANCE["evaluator"]["commit"]
+    assert package.version == PROVENANCE["evaluator"]["version"]
+    assert package.read_text("direct_url.json") is None
     expected = next(p for p in PROVENANCE["inspected_code"] if p["path"].endswith("checks.py"))
     assert (
         hashlib.sha256(Path(scenario_checks.__file__).read_bytes()).hexdigest()
         == expected["sha256"]
     )
     parameters = distribution("livingproof-scenario-parameters")
-    assert parameters.version == "2.2.0"
-    assert (
-        json.loads(parameters.read_text("direct_url.json"))["vcs_info"]["commit_id"]
-        == PROVENANCE["scenario_parameters"]["commit"]
-    )
+    assert parameters.version == PROVENANCE["scenario_parameters"]["version"]
+    assert parameters.read_text("direct_url.json") is None
     for source in PROVENANCE["files"]:
         data = (FIXTURES / "parity" / source["local_path"]).read_bytes()
         assert hashlib.sha256(data).hexdigest() == source["sha256"]
-    runtime_requirements = distribution("livingproof-health").requires
+    runtime_requirements = [
+        re.sub(r"[-_.]+", "-", r.lower()) for r in distribution("livingproof-health").requires
+    ]
     assert not any(
-        "evaluator-scenario" in r or "scenario-parameters" in r for r in runtime_requirements
+        "evaluator-scenario" in r or "scenario-parameters" in r or "livingproof-worlds" in r
+        for r in runtime_requirements
     )
 
 

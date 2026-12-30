@@ -34,20 +34,26 @@
     },
     {
       "repository": "Living-Proof-Labs/livingproof-evaluator-scenario",
-      "tag": "v1.3.8",
+      "tag": "v2.7.16",
       "path": "src/livingproof_evaluator_scenario/checks.py",
-      "sha256": "38c3659a22f4c46ffa47876a3d2a3f5c0f7a68e5e2dc3a06613d738f0690a39f"
+      "sha256": "dd806433dd886c4f639e64080e140ca79489e85a46591ad48be4e9abd5163344"
     }
   ],
   "evaluator": {
     "repository": "Living-Proof-Labs/livingproof-evaluator-scenario",
-    "tag": "v1.3.8",
-    "commit": "c1531f52f2df030d2ea85b9ce91fb5c01983cef5"
+    "version": "2.7.16",
+    "tag": "v2.7.16",
+    "commit": "ee9e028fa944fdd3e4854e10b379266a1ecfe08a",
+    "source": "pypi",
+    "wheel_sha256": "8a2d863fdfef9d6aad70fa0c15d96f45cfc18509bb6e188a687e4efe6f973775"
   },
   "scenario_parameters": {
     "repository": "Living-Proof-Labs/robot-capability-specs",
-    "tag": "v2.2.0",
-    "commit": "23bec516bda29be7b26555286cbf2e8217ac5c81"
+    "version": "5.6.13",
+    "tag": "v5.6.13",
+    "commit": "f4c63ac43c2343d468d499fa3505e90cd0946bcd",
+    "source": "pypi",
+    "wheel_sha256": "69bb80cc6fed2a06f341d9e42bedf3c8fe96353577054a2fad1c685b09a26954"
   },
   "limits": "Original saved observation and run manifest, copied byte-for-byte. No original MCAP or full-physics-step stream is present in the inspected source tree. Synthetic tests are separate and are not robot trials."
 }
