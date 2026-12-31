@@ -2,9 +2,16 @@
 
 Robot wellness and time-indexed health observation plugin for Living Proof Labs.
 
-Try the [offline recorded-replay → scenario demonstration](examples/recorded-replay/README.md)
-for portable JSON, exact seeks, a local HTML viewer and a comparison of recorded
-height results. The retained G1 viewer was [independently checked in Chromium over
+Release verification runs directly in this repository through
+`Living-Proof-Labs/verify-action` and publishes versioned origin reports via
+`Living-Proof-Labs/report-action` at
+<https://docs.livingprooflabs.com/livingproof-health/reports/>
+([workflow and design](docs/origin-reports.md)). That fresh origin run
+supersedes the local
+[offline recorded-replay → scenario demonstration](examples/recorded-replay/README.md)
+as origin proof; the recorded replay remains available for portable JSON,
+exact seeks, a local HTML viewer and offline comparison of recorded height
+results. The retained G1 viewer was [independently checked in Chromium over
 loopback HTTP](https://github.com/Living-Proof-Labs/livingproof-health/pull/12#issuecomment-7057966037).
 
 ## Status

@@ -6,6 +6,11 @@ portable JSON, a readable report and a local HTML viewer without an external
 viewer, server or paid service.
 It is a Health integration example, not the general scenario binding runner.
 
+> For released-version origin proof, see the fresh
+> [origin `verify-action` + `report-action` workflow](../../docs/origin-reports.md)
+> published at <https://docs.livingprooflabs.com/livingproof-health/reports/>.
+> This local recorded-replay walkthrough remains as an offline fixture example.
+
 ## Prepare and run in the shared development container
 
 From the repository root, run the demonstration in the pinned shared

@@ -38,7 +38,7 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
       - name: Test the isolated PyPI handoff contract without network or credentials
-        run: python3 -m unittest tools.test_pypi_handoff tools.test_prepare_pypi
+        run: python3 -m unittest tools.test_pypi_handoff tools.test_prepare_pypi tools.test_origin_report
       - name: Resolve pinned development image from compose.yml
         run: |
           image=$(sed -nE 's|^[[:space:]]*image:[[:space:]]*(ghcr\.io/living-proof-labs/livingproof:[0-9]+\.[0-9]+\.[0-9]+-development@sha256:[a-f0-9]{64})[[:space:]]*$|\1|p' compose.yml)
@@ -292,6 +292,16 @@ jobs:
           mkdir -p "${{ runner.temp }}/release-manual"
           tar -xf "${{ runner.temp }}/release-site/artifact.tar" -C "${{ runner.temp }}/release-manual"
           test -f "${{ runner.temp }}/release-manual/index.html"
+      - name: Preserve published versioned reports
+        uses: Living-Proof-Labs/report-action@8bd5b5bf79a805428958d18b1650336489341a07 # v1.13.0
+        with:
+          preserve-previous: 'true'
+          previous-site: https://docs.livingprooflabs.com/livingproof-health/
+          output: ${{ runner.temp }}/release-manual/reports
+          upload-artifact: 'false'
+          image: ghcr.io/living-proof-labs/livingproof:17.9.37@sha256:cb629fecdab11ee5364125d5bfe1b7cc77e3396a2f7fab9c08ff74998a3b5aec
+          reporter-version: '5.23.0'
+          results-version: '4.11.3'
       - name: Assemble and upload the release manual with open PR previews
         uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/publish-pr-previews@856253386a6bb337bca892f25aa7b76d5c54e6a5 # v2.13.1
         with:
