@@ -58,7 +58,11 @@ robot health measurements or safety certification.
 
 ## Manual replay for a published release
 
-To rerun origin verification and republish the report for an existing immutable
-release tag, dispatch **Origin Health report** (`.github/workflows/origin-report.yml`)
+To rerun origin verification and republish the report for the current release
+on `main`, dispatch **Origin Health report** (`.github/workflows/origin-report.yml`)
 from `main` with `release_tag` set to `vX.Y.Z` (or blank for the latest
-published release).
+published release). If `release_tag` points at an older commit than current
+`main` (or if `main` advances during a `workflow_run` release verification),
+the workflow still verifies and retains the results and report artifacts, but
+the deployment lock skips updating GitHub Pages so the published manual never
+reverts to an older release.

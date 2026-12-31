@@ -39,9 +39,21 @@ def _write_run(
 ) -> Path:
     run_dir = root / "runs" / run_id
     run_dir.mkdir(parents=True)
-    provenance: dict[str, object] = {"commit": commit, "ci_run_url": ci_run_url}
-    if packages is not None:
-        provenance["packages"] = packages
+    provenance: dict[str, object] = {
+        "commit": commit,
+        "ci_run_url": ci_run_url,
+        "packages": (
+            packages
+            if packages is not None
+            else [
+                {
+                    "distribution": "livingproof-health",
+                    "version": health_version,
+                    "source": "installed",
+                }
+            ]
+        ),
+    }
     run_doc = {
         "id": run_id,
         "verdict": verdict,
@@ -151,7 +163,18 @@ class OriginReportTests(unittest.TestCase):
                 verdict="FAIL",
                 evaluators=["livingproof-health", "livingproof-run-integrity"],
                 health_relpath="evaluators/livingproof-health/health.json",
-                packages={"livingproof-health": {"version": "1.8.10"}},
+                packages=[
+                    {
+                        "distribution": "livingproof-health",
+                        "version": "1.8.10",
+                        "source": "installed",
+                    },
+                    {
+                        "distribution": "livingproof-evaluator-health",
+                        "version": "2.3.28",
+                        "source": "image",
+                    },
+                ],
             )
             summary = verify_run(
                 results_dir=results,
@@ -164,10 +187,7 @@ class OriginReportTests(unittest.TestCase):
             self.assertEqual(summary["health_details"], "evaluators/livingproof-health/health.json")
 
         with tempfile.TemporaryDirectory() as tmp:
-            results = _write_run(
-                Path(tmp),
-                packages=[{"name": "livingproof-health", "version": "1.8.10"}],
-            )
+            results = _write_run(Path(tmp))
             self.assertEqual(
                 main(
                     [
@@ -217,7 +237,122 @@ class OriginReportTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             results = _write_run(Path(tmp), health_version="1.8.7")
+            with self.assertRaisesRegex(ValueError, "provenance.packages livingproof-health"):
+                verify_run(
+                    results_dir=results,
+                    run_id="run-123",
+                    expected_commit=commit,
+                    expected_ci_run_url=url,
+                    expected_health_version="1.8.10",
+                )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            results = _write_run(
+                Path(tmp),
+                health_version="1.8.7",
+                packages=[
+                    {
+                        "distribution": "livingproof-health",
+                        "version": "1.8.10",
+                        "source": "installed",
+                    }
+                ],
+            )
             with self.assertRaisesRegex(ValueError, "health_version"):
+                verify_run(
+                    results_dir=results,
+                    run_id="run-123",
+                    expected_commit=commit,
+                    expected_ci_run_url=url,
+                    expected_health_version="1.8.10",
+                )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            results = _write_run(
+                Path(tmp),
+                packages=[
+                    {
+                        "distribution": "livingproof-health",
+                        "version": "1.8.7",
+                        "source": "image",
+                    }
+                ],
+            )
+            with self.assertRaisesRegex(ValueError, "provenance.packages livingproof-health"):
+                verify_run(
+                    results_dir=results,
+                    run_id="run-123",
+                    expected_commit=commit,
+                    expected_ci_run_url=url,
+                    expected_health_version="1.8.10",
+                )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            results = _write_run(Path(tmp), packages=[])
+            with self.assertRaisesRegex(ValueError, "Expected exactly 1 livingproof-health"):
+                verify_run(
+                    results_dir=results,
+                    run_id="run-123",
+                    expected_commit=commit,
+                    expected_ci_run_url=url,
+                    expected_health_version="1.8.10",
+                )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            results = _write_run(
+                Path(tmp),
+                packages=[
+                    {
+                        "distribution": "livingproof-health",
+                        "version": "1.8.10",
+                        "source": "installed",
+                    },
+                    {
+                        "distribution": "livingproof-health",
+                        "version": "1.8.10",
+                        "source": "image",
+                    },
+                ],
+            )
+            with self.assertRaisesRegex(ValueError, "Expected exactly 1 livingproof-health"):
+                verify_run(
+                    results_dir=results,
+                    run_id="run-123",
+                    expected_commit=commit,
+                    expected_ci_run_url=url,
+                    expected_health_version="1.8.10",
+                )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            results = _write_run(Path(tmp), packages={"livingproof-health": "1.8.10"})
+            with self.assertRaisesRegex(TypeError, "must be a list"):
+                verify_run(
+                    results_dir=results,
+                    run_id="run-123",
+                    expected_commit=commit,
+                    expected_ci_run_url=url,
+                    expected_health_version="1.8.10",
+                )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            results = _write_run(base / "results")
+            outside = base / "outside"
+            outside.mkdir()
+            (outside / "health.json").write_text(
+                json.dumps(
+                    {
+                        "format": "livingproof-evaluator-health/1",
+                        "trials": [{"health_version": "1.8.10"}],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            output_dir = results / "runs" / "run-123" / "evaluators/livingproof-health/output"
+            (output_dir / "health.json").unlink()
+            output_dir.rmdir()
+            output_dir.symlink_to(outside)
+            with self.assertRaisesRegex(ValueError, "symlink path component"):
                 verify_run(
                     results_dir=results,
                     run_id="run-123",

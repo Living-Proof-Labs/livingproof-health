@@ -176,19 +176,30 @@ def _load_json_object(path: Path, label: str) -> dict[str, object]:
     return data
 
 
+def _reject_symlink_components(base: Path, relpath: Path) -> None:
+    current = base
+    for part in relpath.parts:
+        current = current / part
+        if current.is_symlink():
+            raise ValueError(f"Refusing symlink path component: {current}")
+
+
 def _find_health_details(run_dir: Path) -> Path:
+    run_root = run_dir.resolve()
     candidates = (
-        run_dir / "evaluators/livingproof-health/output/health.json",
-        run_dir / "evaluators/livingproof-health/health.json",
+        Path("evaluators/livingproof-health/output/health.json"),
+        Path("evaluators/livingproof-health/health.json"),
     )
-    for candidate in candidates:
-        if candidate.is_symlink():
-            raise ValueError(f"Refusing symlink Health details file: {candidate}")
+    for relpath in candidates:
+        _reject_symlink_components(run_dir, relpath)
+        candidate = run_dir / relpath
         if candidate.is_file():
+            if not candidate.resolve().is_relative_to(run_root):
+                raise ValueError(f"Health details path escapes run directory: {candidate}")
             return candidate
     raise ValueError(
         "Missing Health details file under evaluators/livingproof-health/ "
-        f"(checked {', '.join(str(p.relative_to(run_dir)) for p in candidates)})."
+        f"(checked {', '.join(rel.as_posix() for rel in candidates)})."
     )
 
 
@@ -203,7 +214,12 @@ def verify_run(
     """Validate provenance, evaluator scope, and Health version for an origin run."""
     if not run_id or "/" in run_id or "\\" in run_id or run_id in {".", ".."}:
         raise ValueError(f"Invalid run_id: {run_id!r}")
-    run_dir = results_dir / "runs" / run_id
+    if results_dir.is_symlink() or not results_dir.is_dir():
+        raise ValueError(f"Expected regular non-symlink results directory: {results_dir}")
+    runs_dir = results_dir / "runs"
+    if runs_dir.is_symlink() or not runs_dir.is_dir():
+        raise ValueError(f"Expected regular non-symlink runs directory: {runs_dir}")
+    run_dir = runs_dir / run_id
     if run_dir.is_symlink() or not run_dir.is_dir():
         raise ValueError(f"Missing run directory: {run_dir}")
 
@@ -232,27 +248,24 @@ def verify_run(
         )
 
     packages = provenance.get("packages")
-    if isinstance(packages, dict) and "livingproof-health" in packages:
-        recorded_pkg = packages["livingproof-health"]
-        recorded_ver = (
-            recorded_pkg.get("version") if isinstance(recorded_pkg, dict) else recorded_pkg
+    if not isinstance(packages, list):
+        raise TypeError("run.json provenance.packages must be a list.")
+    health_entries = [
+        entry
+        for entry in packages
+        if isinstance(entry, dict) and entry.get("distribution") == "livingproof-health"
+    ]
+    if len(health_entries) != 1:
+        raise ValueError(
+            f"Expected exactly 1 livingproof-health entry in run.json provenance.packages, "
+            f"found {len(health_entries)}."
         )
-        if recorded_ver != expected_health_version:
-            raise ValueError(
-                f"run.json provenance.packages['livingproof-health'] is {recorded_ver!r}, "
-                f"expected {expected_health_version!r}."
-            )
-    elif isinstance(packages, list):
-        for entry in packages:
-            if (
-                isinstance(entry, dict)
-                and entry.get("name") == "livingproof-health"
-                and entry.get("version") != expected_health_version
-            ):
-                raise ValueError(
-                    f"run.json provenance.packages entry for livingproof-health is "
-                    f"{entry.get('version')!r}, expected {expected_health_version!r}."
-                )
+    recorded_ver = health_entries[0].get("version")
+    if recorded_ver != expected_health_version:
+        raise ValueError(
+            f"run.json provenance.packages livingproof-health version is {recorded_ver!r}, "
+            f"expected {expected_health_version!r}."
+        )
 
     evaluators = run_doc.get("evaluators")
     if not isinstance(evaluators, list) or not evaluators:

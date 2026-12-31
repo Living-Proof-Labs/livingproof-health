@@ -304,6 +304,7 @@ jobs:
         if: steps.source.outputs.should-run == 'true'
         env:
           RUN_ID: ${{ steps.verify.outputs.run_id }}
+          RECORDED_VERDICT: ${{ steps.verify.outputs.verdict }}
           EXPECTED_COMMIT: ${{ steps.source.outputs.commit }}
           EXPECTED_CI_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           EXPECTED_HEALTH_VERSION: ${{ steps.wheel.outputs.version }}
@@ -322,7 +323,7 @@ jobs:
             echo "- \`livingproof-health\` version: \`$EXPECTED_HEALTH_VERSION\`"
             echo "- Source commit: \`$EXPECTED_COMMIT\`"
             echo "- Run ID: \`$RUN_ID\`"
-            echo "- Recorded verdict: \`${{ steps.verify.outputs.verdict }}\` (a recorded verdict is evidence, not a tooling error)"
+            echo "- Recorded verdict: \`$RECORDED_VERDICT\` (a recorded verdict is evidence, not a tooling error)"
             echo "- Evaluators: \`livingproof-health\`, \`livingproof-run-integrity\`, \`livingproof-scenario\`"
             echo "- Validation summary: \`$summary\`"
           } >> "$GITHUB_STEP_SUMMARY"
