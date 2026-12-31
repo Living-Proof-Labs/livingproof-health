@@ -5,6 +5,7 @@ Time-indexed robot wellness and health observation plugin for Living Proof.
 Start with the [repository overview](../README.md) for current scope and usage.
 
 - [Documentation home](https://docs.livingprooflabs.com/)
+- [Origin reports](origin-reports.md)
 - [Bounded replay](bounded-replay.md)
 - [Diagnostic sidecar](diagnostic-sidecar.md)
 - [Health snapshots](health-snapshots.md)
