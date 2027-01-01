@@ -176,7 +176,7 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     permissions:
       contents: write
-    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release.yml@3133d9c15a53ccbd7d1654a171883ff15d9fea18 # v1.5.36
+    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release.yml@152d2cbde41acbd49cb4469a2830e9db57a64bf7 # v1.5.38
     with:
       draft-release: true
   publish:
@@ -224,7 +224,7 @@ jobs:
           path: dist/
           retention-days: 30
       - name: Attach assets, publish draft release, and verify public downloads
-        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@v10.0.67
+        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@v10.0.71
         with:
           tag: ${{ needs.release.outputs.git-tag }}
           asset-policy: strict
@@ -256,7 +256,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - id: build
-        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/build-manual@856253386a6bb337bca892f25aa7b76d5c54e6a5 # v2.13.1
+        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/build-manual@06340f28edfc6f942a9fc1c914748e2560208f28 # v2.14.7
         with:
           mode: release
           version: ${{ needs.release.outputs.version }}
@@ -293,7 +293,7 @@ jobs:
           tar -xf "${{ runner.temp }}/release-site/artifact.tar" -C "${{ runner.temp }}/release-manual"
           test -f "${{ runner.temp }}/release-manual/index.html"
       - name: Preserve published versioned reports
-        uses: Living-Proof-Labs/report-action@8bd5b5bf79a805428958d18b1650336489341a07 # v1.13.0
+        uses: Living-Proof-Labs/report-action@cbcce6008aefadd93dd467b5d13ced9c967aaf75 # v1.14.0
         with:
           preserve-previous: 'true'
           previous-site: https://docs.livingprooflabs.com/livingproof-health/
@@ -303,13 +303,13 @@ jobs:
           reporter-version: '5.23.0'
           results-version: '4.11.3'
       - name: Assemble and upload the release manual with open PR previews
-        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/publish-pr-previews@856253386a6bb337bca892f25aa7b76d5c54e6a5 # v2.13.1
+        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/publish-pr-previews@06340f28edfc6f942a9fc1c914748e2560208f28 # v2.14.7
         with:
           main-dir: ${{ runner.temp }}/release-manual
           preview-workflow: manual.yml
           output-dir: ${{ runner.temp }}/combined-site
           artifact-name: github-pages-${{ github.run_attempt }}
       - id: deployment
-        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/deploy-pages@856253386a6bb337bca892f25aa7b76d5c54e6a5 # v2.13.1
+        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/deploy-pages@06340f28edfc6f942a9fc1c914748e2560208f28 # v2.14.7
         with:
           artifact_name: github-pages-${{ github.run_attempt }}
