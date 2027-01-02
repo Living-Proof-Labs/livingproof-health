@@ -29,9 +29,7 @@ permissions:
   contents: read
 
 env:
-  RUNTIME_IMAGE: ghcr.io/living-proof-labs/livingproof:17.9.37@sha256:cb629fecdab11ee5364125d5bfe1b7cc77e3396a2f7fab9c08ff74998a3b5aec
-  REPORTER_VERSION: '5.23.0'
-  RESULTS_VERSION: '4.11.3'
+  RUNTIME_IMAGE: ghcr.io/living-proof-labs/livingproof:18.0.3@sha256:4174ae4d52b06fba438f2a8becb9c81cf33b7106bd7e5bafae0c4f2b2f07394c
   PAGES_SITE_URL: https://docs.livingprooflabs.com/livingproof-health/
 
 jobs:
@@ -340,15 +338,13 @@ jobs:
       - name: Assemble static report from origin results
         id: report
         if: steps.source.outputs.should-run == 'true'
-        uses: Living-Proof-Labs/report-action@921562a7461a3defce6087cfc531beb500bb7ca4 # v1.14.2
+        uses: Living-Proof-Labs/report-action@bee93e61ff1f8eb0a525e8a2f519211911741d9e # v1.14.4
         with:
           results-dir: ${{ runner.temp }}/health-origin-results
           rebuild-index: 'true'
           output: ${{ runner.temp }}/health-origin-report
           artifact-name: health-origin-report-${{ github.run_id }}-${{ github.run_attempt }}
           image: ${{ env.RUNTIME_IMAGE }}
-          reporter-version: ${{ env.REPORTER_VERSION }}
-          results-version: ${{ env.RESULTS_VERSION }}
 
   deploy-origin-report:
     needs: origin-report
@@ -413,7 +409,7 @@ jobs:
           test -f "${{ runner.temp }}/health-origin-report/index.json"
 
       - name: Publish versioned origin reports alongside released manual
-        uses: Living-Proof-Labs/report-action@921562a7461a3defce6087cfc531beb500bb7ca4 # v1.14.2
+        uses: Living-Proof-Labs/report-action@bee93e61ff1f8eb0a525e8a2f519211911741d9e # v1.14.4
         with:
           viewer-dir: ${{ runner.temp }}/health-origin-report
           report-version: ${{ needs.origin-report.outputs.version }}
@@ -421,8 +417,6 @@ jobs:
           output: ${{ runner.temp }}/release-manual/reports
           upload-artifact: 'false'
           image: ${{ env.RUNTIME_IMAGE }}
-          reporter-version: ${{ env.REPORTER_VERSION }}
-          results-version: ${{ env.RESULTS_VERSION }}
 
       - name: Assemble released manual, versioned reports, and open PR previews
         id: assemble

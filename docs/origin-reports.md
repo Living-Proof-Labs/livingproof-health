@@ -48,6 +48,14 @@ error.
 - Versioned reports (preserved across manual and preview deploys via
   `report-action` `preserve-previous`):
   `https://docs.livingprooflabs.com/livingproof-health/reports/<version>/index.html#run=<run_id>`
+- `report-action` uses the `livingproof-reporter` and `livingproof-results`
+  versions bundled inside the digest-pinned `livingproof` runtime image
+  (tracked by Renovate `customManagers` in `renovate.json`, with no hardcoded
+  version overrides).
+- First versioned origin report:
+  [v1.9.2](https://docs.livingprooflabs.com/livingproof-health/reports/1.9.2/index.html)
+  (published by
+  [Origin Health report run 53244374967](https://github.com/Living-Proof-Labs/livingproof-health/actions/runs/53244374967)).
 - Pull request runs do not modify the main site; they attach the raw results
   and assembled HTML report as workflow artifacts
   (`health-origin-results-<run_id>-<run_attempt>` and
