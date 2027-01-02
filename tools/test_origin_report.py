@@ -424,9 +424,12 @@ class WorkflowPinsTests(unittest.TestCase):
                 f"{rel} is not covered by customManagers.managerFilePatterns",
             )
 
-        match_re = re.compile(manager["matchStrings"][0].replace("(?<", "(?P<"))
+        match_re = re.compile(re.sub(r"\(\?<(?![=!])", "(?P<", manager["matchStrings"][0]))
         image_pins: set[tuple[str, str]] = set()
         report_action_pins: set[str] = set()
+        strict_action_re = re.compile(
+            r"^[ \t]*uses:[ \t]+Living-Proof-Labs/report-action@([0-9a-f]{40}[ \t]+#[ \t]+v[0-9]+\.[0-9]+\.[0-9]+)[ \t]*$"
+        )
         for rel in expected_files:
             text = (root / rel).read_text(encoding="utf-8")
             matches = list(match_re.finditer(text))
@@ -436,12 +439,15 @@ class WorkflowPinsTests(unittest.TestCase):
             self.assertNotIn("results-version:", text, rel)
             self.assertNotIn("REPORTER_VERSION:", text, rel)
             self.assertNotIn("RESULTS_VERSION:", text, rel)
-            action_matches = re.findall(
-                r"uses:\s+Living-Proof-Labs/report-action@([0-9a-f]{40}\s+#\s+v[0-9]+\.[0-9]+\.[0-9]+)",
-                text,
-            )
-            self.assertTrue(action_matches, f"no report-action uses found in {rel}")
-            report_action_pins.update(action_matches)
+            action_lines = [
+                line for line in text.splitlines() if "Living-Proof-Labs/report-action@" in line
+            ]
+            self.assertTrue(action_lines, f"no report-action uses found in {rel}")
+            for line in action_lines:
+                action_match = strict_action_re.match(line)
+                self.assertIsNotNone(action_match, f"malformed report-action pin in {rel}: {line}")
+                assert action_match is not None
+                report_action_pins.add(re.sub(r"[ \t]+", " ", action_match.group(1)))
 
         self.assertEqual(len(image_pins), 1, f"inconsistent image pins: {image_pins}")
         self.assertEqual(
