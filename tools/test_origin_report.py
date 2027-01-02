@@ -424,7 +424,10 @@ class WorkflowPinsTests(unittest.TestCase):
                 f"{rel} is not covered by customManagers.managerFilePatterns",
             )
 
-        match_re = re.compile(re.sub(r"\(\?<(?![=!])", "(?P<", manager["matchStrings"][0]))
+        raw_pattern = manager["matchStrings"][0]
+        for unsupported in ("(?=", "(?!", "(?<=", "(?<!"):
+            self.assertNotIn(unsupported, raw_pattern, "Renovate RE2 rejects lookarounds")
+        match_re = re.compile(re.sub(r"\(\?<(?![=!])", "(?P<", raw_pattern))
         image_pins: set[tuple[str, str]] = set()
         report_action_pins: set[str] = set()
         strict_action_re = re.compile(
