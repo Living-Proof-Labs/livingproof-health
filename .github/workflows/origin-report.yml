@@ -63,7 +63,7 @@ jobs:
       - name: Resolve the latest published release
         id: latest
         if: github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.release_tag == '')
-        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/resolve-latest-release@06340f28edfc6f942a9fc1c914748e2560208f28 # v2.14.7
+        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/resolve-latest-release@744840f6f407f1666e46e2f3476e222ba2457ef7 # v2.14.8
 
       - name: Select source revision and deployment mode
         id: source
@@ -244,7 +244,7 @@ jobs:
       - name: Overlay livingproof-health wheel onto pinned runtime image
         id: image
         if: steps.source.outputs.should-run == 'true'
-        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@9d497fffe6d0947873bfd20b4cfe8200e7b862d4 # v17.9.39
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@7a61701007082fc53eb45a5c9165bb91ad024515 # v17.9.42
         with:
           step: prepare-image
           base-image: ${{ env.RUNTIME_IMAGE }}
@@ -252,7 +252,7 @@ jobs:
 
       - name: Put overlaid image command first on PATH
         if: steps.source.outputs.should-run == 'true'
-        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@9d497fffe6d0947873bfd20b4cfe8200e7b862d4 # v17.9.39
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@7a61701007082fc53eb45a5c9165bb91ad024515 # v17.9.42
         with:
           step: setup-shim
           image: ${{ steps.image.outputs.image }}
@@ -289,7 +289,7 @@ jobs:
       - name: Run verify-action for the origin Health trial
         id: verify
         if: steps.source.outputs.should-run == 'true'
-        uses: Living-Proof-Labs/verify-action@9d66f8aa627b06c34231fdcc9626b6608f4884df # v2.0.30
+        uses: Living-Proof-Labs/verify-action@d6d98f324c04b8140450b6108727eb0de084af8d # v2.0.32
         with:
           config: reports/verify/walk-hallway-doorway-90cm.json
           evaluators: ${{ runner.temp }}/evaluators/health.json ${{ runner.temp }}/evaluators/run-integrity.json ${{ runner.temp }}/evaluators/scenario.json
@@ -340,7 +340,7 @@ jobs:
       - name: Assemble static report from origin results
         id: report
         if: steps.source.outputs.should-run == 'true'
-        uses: Living-Proof-Labs/report-action@cbcce6008aefadd93dd467b5d13ced9c967aaf75 # v1.14.0
+        uses: Living-Proof-Labs/report-action@921562a7461a3defce6087cfc531beb500bb7ca4 # v1.14.2
         with:
           results-dir: ${{ runner.temp }}/health-origin-results
           rebuild-index: 'true'
@@ -385,7 +385,7 @@ jobs:
         run: test "$(git rev-parse HEAD)" = "$RELEASE_COMMIT"
 
       - name: Build released manual from verified tag
-        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/build-manual@06340f28edfc6f942a9fc1c914748e2560208f28 # v2.14.7
+        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/build-manual@744840f6f407f1666e46e2f3476e222ba2457ef7 # v2.14.8
         with:
           mode: release
           version: ${{ needs.origin-report.outputs.version }}
@@ -413,7 +413,7 @@ jobs:
           test -f "${{ runner.temp }}/health-origin-report/index.json"
 
       - name: Publish versioned origin reports alongside released manual
-        uses: Living-Proof-Labs/report-action@cbcce6008aefadd93dd467b5d13ced9c967aaf75 # v1.14.0
+        uses: Living-Proof-Labs/report-action@921562a7461a3defce6087cfc531beb500bb7ca4 # v1.14.2
         with:
           viewer-dir: ${{ runner.temp }}/health-origin-report
           report-version: ${{ needs.origin-report.outputs.version }}
@@ -426,7 +426,7 @@ jobs:
 
       - name: Assemble released manual, versioned reports, and open PR previews
         id: assemble
-        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/publish-pr-previews@06340f28edfc6f942a9fc1c914748e2560208f28 # v2.14.7
+        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/publish-pr-previews@744840f6f407f1666e46e2f3476e222ba2457ef7 # v2.14.8
         with:
           main-dir: ${{ runner.temp }}/release-manual
           preview-workflow: manual.yml
@@ -478,7 +478,7 @@ jobs:
       - name: Deploy verified manual and origin reports to GitHub Pages
         id: deployment
         if: steps.freshness.outputs.current == 'true' && steps.assemble.outputs.published == 'true'
-        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/deploy-pages@06340f28edfc6f942a9fc1c914748e2560208f28 # v2.14.7
+        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/deploy-pages@744840f6f407f1666e46e2f3476e222ba2457ef7 # v2.14.8
         with:
           artifact_name: github-pages-${{ github.run_attempt }}
 
