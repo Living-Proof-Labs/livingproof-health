@@ -17,7 +17,7 @@ remains available as an offline fixture and learning walkthrough.
 - **Configuration:**
   [`reports/verify/walk-hallway-doorway-90cm.json`](../reports/verify/walk-hallway-doorway-90cm.json)
   (Unitree G1 in MuJoCo, `playground` configuration,
-  `walk-hallway-doorway-90cm@0.1.0`, world `hallway-open@0.6.0`).
+  `walk-hallway-doorway-90cm@0.2.0`, world `hallway-open@0.13.0`).
 - **Package under test:** On pull requests, the workflow builds the candidate
   `livingproof-health` wheel inside the pinned development image from
   `compose.yml`. After a release is published on `main` (or when triggered via
@@ -43,11 +43,24 @@ error.
 
 ## Published locations
 
-- Latest published origin report:
+- Versioned reports catalog:
   <https://docs.livingprooflabs.com/livingproof-health/reports/>
 - Versioned reports (preserved across manual and preview deploys via
   `report-action` `preserve-previous`):
   `https://docs.livingprooflabs.com/livingproof-health/reports/<version>/index.html#run=<run_id>`
+- `report-action` uses the `livingproof-reporter` and `livingproof-results`
+  versions bundled inside the digest-pinned `livingproof` runtime image
+  (tracked by Renovate `customManagers` in `renovate.json`, with no hardcoded
+  version overrides).
+- First versioned origin report:
+  [v1.9.0](https://docs.livingprooflabs.com/livingproof-health/reports/1.9.0/index.html)
+  ([Origin Health report run 53008007038](https://github.com/Living-Proof-Labs/livingproof-health/actions/runs/53008007038)),
+  followed by
+  [v1.9.1](https://docs.livingprooflabs.com/livingproof-health/reports/1.9.1/index.html)
+  ([run 53171096581](https://github.com/Living-Proof-Labs/livingproof-health/actions/runs/53171096581))
+  and
+  [v1.9.2](https://docs.livingprooflabs.com/livingproof-health/reports/1.9.2/index.html)
+  ([run 53244374967](https://github.com/Living-Proof-Labs/livingproof-health/actions/runs/53244374967)).
 - Pull request runs do not modify the main site; they attach the raw results
   and assembled HTML report as workflow artifacts
   (`health-origin-results-<run_id>-<run_attempt>` and

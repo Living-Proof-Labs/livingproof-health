@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -382,6 +383,79 @@ class OriginReportTests(unittest.TestCase):
                     expected_ci_run_url=url,
                     expected_health_version="1.8.10",
                 )
+
+
+class WorkflowPinsTests(unittest.TestCase):
+    def test_renovate_tracks_runtime_image_and_workflows_drop_version_overrides(self) -> None:
+        root = Path(__file__).resolve().parents[1]
+        renovate = json.loads((root / "renovate.json").read_text(encoding="utf-8"))
+
+        rules = [
+            rule
+            for rule in renovate["packageRules"]
+            if rule.get("matchPackageNames") == ["ghcr.io/living-proof-labs/livingproof"]
+            and rule.get("matchManagers") == ["custom.regex"]
+        ]
+        self.assertEqual(len(rules), 1)
+        allowed = rules[0]["allowedVersions"]
+        self.assertTrue(allowed.startswith("/") and allowed.endswith("/"))
+        allowed_re = re.compile(allowed[1:-1])
+        self.assertRegex("18.0.3", allowed_re)
+        self.assertNotRegex("17.1.1-development", allowed_re)
+        self.assertNotRegex("18.0", allowed_re)
+        self.assertNotRegex("latest", allowed_re)
+
+        managers = renovate["customManagers"]
+        self.assertEqual(len(managers), 1)
+        manager = managers[0]
+        self.assertEqual(manager["depNameTemplate"], "ghcr.io/living-proof-labs/livingproof")
+        expected_files = [
+            ".github/workflows/origin-report.yml",
+            ".github/workflows/verify.yml",
+            ".github/workflows/manual-previews.yml",
+        ]
+        for rel in expected_files:
+            self.assertTrue(
+                any(
+                    re.search(pattern[1:-1], rel)
+                    for pattern in manager["managerFilePatterns"]
+                    if pattern.startswith("/") and pattern.endswith("/")
+                ),
+                f"{rel} is not covered by customManagers.managerFilePatterns",
+            )
+
+        raw_pattern = manager["matchStrings"][0]
+        for unsupported in ("(?=", "(?!", "(?<=", "(?<!"):
+            self.assertNotIn(unsupported, raw_pattern, "Renovate RE2 rejects lookarounds")
+        match_re = re.compile(re.sub(r"\(\?<(?![=!])", "(?P<", raw_pattern))
+        image_pins: set[tuple[str, str]] = set()
+        report_action_pins: set[str] = set()
+        strict_action_re = re.compile(
+            r"^[ \t]*uses:[ \t]+Living-Proof-Labs/report-action@([0-9a-f]{40}[ \t]+#[ \t]+v[0-9]+\.[0-9]+\.[0-9]+)[ \t]*$"
+        )
+        for rel in expected_files:
+            text = (root / rel).read_text(encoding="utf-8")
+            matches = list(match_re.finditer(text))
+            self.assertEqual(len(matches), 1, f"expected 1 runtime image pin in {rel}")
+            image_pins.add((matches[0].group("currentValue"), matches[0].group("currentDigest")))
+            self.assertNotIn("reporter-version:", text, rel)
+            self.assertNotIn("results-version:", text, rel)
+            self.assertNotIn("REPORTER_VERSION:", text, rel)
+            self.assertNotIn("RESULTS_VERSION:", text, rel)
+            action_lines = [
+                line for line in text.splitlines() if "Living-Proof-Labs/report-action@" in line
+            ]
+            self.assertTrue(action_lines, f"no report-action uses found in {rel}")
+            for line in action_lines:
+                action_match = strict_action_re.match(line)
+                self.assertIsNotNone(action_match, f"malformed report-action pin in {rel}: {line}")
+                assert action_match is not None
+                report_action_pins.add(re.sub(r"[ \t]+", " ", action_match.group(1)))
+
+        self.assertEqual(len(image_pins), 1, f"inconsistent image pins: {image_pins}")
+        self.assertEqual(
+            len(report_action_pins), 1, f"inconsistent report-action pins: {report_action_pins}"
+        )
 
 
 if __name__ == "__main__":
